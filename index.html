@@ -556,31 +556,13 @@
             border: 1px solid var(--aq-checkbox-border);
             border-radius: 3px;
             margin-left: 5px;
-            background-color: #fff;
+            background-color: var(--jury-points-12-bg);
             cursor: pointer;
         }
 
         .aq-checkbox:checked {
             background-color: var(--jury-points-12-bg);
             border-color: var(--aq-checkbox-checked-border);
-        }
-
-        .aq-checkbox:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-            background-color: #fff;
-        }
-
-        body.dark-mode .aq-checkbox:disabled {
-            background-color: #444;
-        }
-
-        body.dark-mode .aq-checkbox {
-            background-color: #444;
-        }
-
-        body.dark-mode .aq-checkbox:checked {
-            background-color: var(--jury-points-12-bg);
         }
 
         .aq-checkbox:checked::before {
@@ -1291,10 +1273,10 @@
                                 <button id="show_custom" class="btn btn-primary mt-2">Click here for custom
                                     contestants.</button>
                                 <div id="custom_showing" style="display: none;" class="row">
-                                        <div class="col-md-4">
+                                    <div class="col-md-4">
                                         <div class="section-header">Custom Contestants</div>
                                         <div class="overflow-auto" style="max-height: 400px;">
-                                            <table id="customContestantsPanel" class="selection-table w-100"></table>
+                                            <table id="customContestants" class="selection-table w-100"></table>
                                         </div>
                                         <button id="selectAllCustom" class="btn btn-primary mt-2">Select All
                                             Custom</button>
@@ -1592,6 +1574,9 @@
             };
             firebase.initializeApp(firebaseConfig);
             const db = firebase.firestore();
+
+            // Utility: promisified setTimeout – used by semi-final draw, qualifiers reveal, and televoting animations
+            const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
             // ===== SECRET COMMAND SYSTEM =====
             // Trigger: Konami code ↑↑↓↓←→←→BA on keyboard
@@ -1988,11 +1973,6 @@
                     });
                 }
             });
-
-            // Utility: promise-based delay for animations
-            function delay(ms) {
-                return new Promise(resolve => setTimeout(resolve, ms));
-            }
 
             // Use the existing #chartContainer defined in HTML (line ~1200) instead of
             // creating a duplicate element with the same id.
@@ -2634,9 +2614,11 @@
                             }
                         });
                     } else if (isTelevotingRevealed && !isTelevotingStarted) {
-                        // Single transition click: switch into televoting mode and reveal
-                        // the first country immediately (no extra, wasted click).
+                        // Show break before starting televoting, no table swap
+                        votingHeader.innerHTML = `Preparing Televoting Results... (0/${sortedByJuryPoints.length})`;
                         isTelevotingStarted = true;
+                        // No table update needed here, just wait for the next click
+                    } else if (isTelevotingStarted && currentTeleVoteIndex < sortedByJuryPoints.length) {
                         revealNextTelevote();
                     }
                 }
@@ -3671,16 +3653,11 @@
 
                 allCountries.forEach(country => {
                     const genreBonus = genreBonuses[country.genre] || 1;
-                    const genreLikeabilityFactor = (1 + (state.genreLikeability[country.genre] || 3)) / 4;
+                    const genreLikeabilityFactor = (1 + (genreLikeability[country.genre] || 3)) / 4;
 
-                    // Safe scenography likeability with fallback — default to the
-                    // "Minimal" key (which always exists) instead of using a possibly
-                    // unknown country.scenography as the lookup key.
-                    const scenographyKey = (country.scenography && country.scenography !== "Minimal")
-                        ? country.scenography
-                        : "Minimal";
-                    const scenographyValue = state.scenographyLikeability[scenographyKey] !== undefined
-                        ? state.scenographyLikeability[scenographyKey]
+                    // Safe scenography likeability with fallback
+                    const scenographyValue = country.scenography && scenographyLikeability[country.scenography] !== undefined
+                        ? scenographyLikeability[country.scenography]
                         : 3;
                     const scenographyLikeabilityFactor = (1 + scenographyValue) / 4;
 
@@ -4481,7 +4458,6 @@
 
                 document.getElementById('nextJuryButton').addEventListener('click', revealNextJury);
 
-                const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
                 async function revealNextTele() {
                     if (!Array.isArray(rows)) {
@@ -4673,7 +4649,8 @@
                             <li><strong>Assign Genres:</strong> Select a genre for each country's song.</li>
                             <li><strong>Auto-Qualifiers:</strong> Mark countries as auto-qualifiers (up to 10, available with 27+ countries selected).</li>
                             <li><strong>Randomize:</strong> Use buttons to randomize odds and genres.</li>
-                            <li><strong>Genre & Scenography Likeability:</strong> Set how well-liked each genre and stage scenography is (1-5), affecting voting patterns.</li>
+                            <li><strong>Adjust Diversity:</strong> Use the diversity slider to add variation to jury and televote scores.</li>
+                            <li><strong>Genre Likeability:</strong> Set how well-liked each genre is, affecting voting patterns.</li>
                             <li><strong>Generate Results:</strong> Click 'GENERATE' to create contest results.</li>
                             <li><strong>View Charts:</strong> See detailed voting charts for semi-finals and finals.</li>
                             <li><strong>Simulate Draw:</strong> Watch a simulation of the semi-final draw.</li>
@@ -5173,15 +5150,8 @@
                 try {
                     const scenario = collectScenarioData();
                     const json = JSON.stringify(scenario);
-                    // Use a URI-safe variant of base64. Encode in chunks to avoid
-                    // "Maximum call stack size exceeded" on large scenarios.
-                    const bytes = new TextEncoder().encode(json);
-                    let bin = '';
-                    const CHUNK = 0x8000;
-                    for (let i = 0; i < bytes.length; i += CHUNK) {
-                        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
-                    }
-                    const b64 = btoa(bin)
+                    // Use a URI-safe variant of base64
+                    const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)))
                         .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
                     return b64;
                 } catch (err) {
@@ -5288,11 +5258,6 @@
                             return va.localeCompare(vb) * dir;
                         });
                         rows.forEach(r => tbody.appendChild(r));
-
-                        // NOTE: Do NOT renumber rank cells here. Each row carries its own
-                        // correct rank value (it travels with the row when reordered), so
-                        // renumbering to 1..N in visual order would corrupt the real ranking
-                        // whenever the user sorts by a column other than Rank.
 
                         // Update arrows on headers
                         Array.from(headers).forEach(h => h.dataset.sortArrow = '');
