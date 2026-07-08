@@ -556,13 +556,31 @@
             border: 1px solid var(--aq-checkbox-border);
             border-radius: 3px;
             margin-left: 5px;
-            background-color: var(--jury-points-12-bg);
+            background-color: #fff;
             cursor: pointer;
         }
 
         .aq-checkbox:checked {
             background-color: var(--jury-points-12-bg);
             border-color: var(--aq-checkbox-checked-border);
+        }
+
+        .aq-checkbox:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            background-color: #fff;
+        }
+
+        body.dark-mode .aq-checkbox:disabled {
+            background-color: #444;
+        }
+
+        body.dark-mode .aq-checkbox {
+            background-color: #444;
+        }
+
+        body.dark-mode .aq-checkbox:checked {
+            background-color: var(--jury-points-12-bg);
         }
 
         .aq-checkbox:checked::before {
@@ -973,6 +991,7 @@
                             <button id="instructionsButton" class="btn btn-outline-info btn-sm" title="How does this simulator work?"><i class="bi bi-question-circle"></i>Help</button>
                             <button id="whatsNewButton" class="btn btn-outline-warning btn-sm" title="See what's new in the latest version"><i class="bi bi-megaphone-fill"></i>What's new</button>
                             <button id="toggleDarkMode" class="btn btn-outline-secondary btn-sm" title="Toggle light/dark theme"><i class="bi bi-moon-stars-fill"></i>Dark mode</button>
+                            <button id="toggleLeaderboardBtn" class="btn btn-outline-success btn-sm" title="Show/hide global leaderboard"><i class="bi bi-trophy-fill"></i>Leaderboard</button>
                         </div>
 
                         <!-- Run simulation: hero action -->
@@ -1272,10 +1291,10 @@
                                 <button id="show_custom" class="btn btn-primary mt-2">Click here for custom
                                     contestants.</button>
                                 <div id="custom_showing" style="display: none;" class="row">
-                                    <div class="col-md-4">
+                                        <div class="col-md-4">
                                         <div class="section-header">Custom Contestants</div>
                                         <div class="overflow-auto" style="max-height: 400px;">
-                                            <table id="customContestants" class="selection-table w-100"></table>
+                                            <table id="customContestantsPanel" class="selection-table w-100"></table>
                                         </div>
                                         <button id="selectAllCustom" class="btn btn-primary mt-2">Select All
                                             Custom</button>
@@ -1412,7 +1431,7 @@
             </div>
 
             <!-- Global Leaderboard -->
-        <div class="row mb-4" id="leaderboardRow">
+        <div class="row mb-4" id="leaderboardRow" style="display: none;">
             <div class="col-12">
                 <div class="card settings-card">
                     <div class="card-body">
@@ -1563,17 +1582,65 @@
         <script>
             (() => {
             // ===== FIREBASE INIT =====
-            // Replace with your own Firebase config from Firebase Console → Project Settings
             const firebaseConfig = {
-                apiKey: "YOUR_API_KEY",
-                authDomain: "YOUR_PROJECT.firebaseapp.com",
-                projectId: "YOUR_PROJECT_ID",
-                storageBucket: "YOUR_PROJECT.appspot.com",
-                messagingSenderId: "YOUR_SENDER_ID",
-                appId: "YOUR_APP_ID"
+                apiKey: "AIzaSyDm3zZwNifczN6wesBJNqsM9aA8-2LOd7Q",
+                authDomain: "eurovision-simulator.firebaseapp.com",
+                projectId: "eurovision-simulator",
+                storageBucket: "eurovision-simulator.firebasestorage.app",
+                messagingSenderId: "619727891514",
+                appId: "1:619727891514:web:cb8e0ca1351cb7e0acd903"
             };
             firebase.initializeApp(firebaseConfig);
             const db = firebase.firestore();
+
+            // ===== SECRET COMMAND SYSTEM =====
+            // Trigger: Konami code ↑↑↓↓←→←→BA on keyboard
+            const _kseq = [];
+            const _ktarget = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+            let _secretActive = false;
+            document.addEventListener('keydown', (e) => {
+                _kseq.push(e.key);
+                if (_kseq.length > _ktarget.length) _kseq.shift();
+                if (_kseq.length === _ktarget.length && _kseq.every((k,i) => k === _ktarget[i]) && !_secretActive) {
+                    _secretActive = true;
+                    _kseq.length = 0;
+                    _showSecretLeaderboard();
+                }
+            });
+            // Also triggerable from console: type window._sc() after Konami
+            // The function name is minified-style to not appear in autocomplete
+            const _showSecretLeaderboard = () => {
+                const existing = document.getElementById('secretLeaderboardRow');
+                if (existing) {
+                    existing.style.display = existing.style.display === 'none' ? '' : 'none';
+                    if (existing.style.display !== 'none') _loadSecretLeaderboard();
+                    return;
+                }
+                const row = document.createElement('div');
+                row.id = 'secretLeaderboardRow';
+                row.className = 'row mb-4';
+                row.innerHTML = `<div class="col-12"><div class="card settings-card" style="border: 2px solid #ff6600;"><div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 style="margin:0;color:#ff6600;">&#128293; SECRET STATS</h2>
+                        <button id="closeSecretLB" class="btn btn-outline-danger btn-sm">&#10005; Hide</button>
+                    </div>
+                    <small class="text-muted">Hidden leaderboard statistics &#8212; top countries by various metrics</small>
+                    <div id="secretStatsNav" class="mt-2 mb-3"></div>
+                    <div id="secretLeaderboardTable" style="max-height: 500px; overflow-y: auto;"><div class="text-center text-muted py-4">Loading secret stats&#8230;</div></div>
+                </div></div></div>`;
+                const insertPoint = document.getElementById('leaderboardRow');
+                if (insertPoint) {
+                    insertPoint.parentNode.insertBefore(row, insertPoint.nextSibling);
+                } else {
+                    document.querySelector('.container-fluid .row').parentNode.insertBefore(row, document.querySelector('.container-fluid'));
+                }
+                document.getElementById('closeSecretLB').addEventListener('click', () => {
+                    document.getElementById('secretLeaderboardRow').style.display = 'none';
+                });
+                _loadSecretLeaderboard();
+            };
+            // Console access: type _sc() in DevTools (minified-style name to avoid casual discovery)
+            window._sc = () => { _secretActive = false; _showSecretLeaderboard(); };
 
             // ===== ANTI-SPAM: cooldown =====
             const SUBMIT_COOLDOWN_MS = 30000; // 30 seconds between submissions
@@ -1593,17 +1660,20 @@
             }
 
             // ===== SAVE RESULT TO FIRESTORE =====
-            async function saveResultToFirebase(winner, countryCount, votingSystem) {
+            async function saveResultToFirebase(winner, countryCount, votingSystem, extendedStats) {
                 if (!canSubmit()) return false;
                 try {
-                    await db.collection('simulations').add({
+                    const payload = {
                         winner: winner,
                         countryCount: countryCount,
                         votingSystem: votingSystem,
                         timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-                        // Simple client fingerprint to help spot abuse (not sent to other clients)
                         sessionId: localStorage.getItem('esc_session_id') || 'unknown'
-                    });
+                    };
+                    if (extendedStats) {
+                        payload.extended = extendedStats;
+                    }
+                    await db.collection('simulations').add(payload);
                     markSubmitted();
                     console.log('✅ Result saved to Firebase:', winner);
                     return true;
@@ -1613,28 +1683,214 @@
                 }
             }
 
+            // ===== COMPUTE EXTENDED STATS FROM RESULTS =====
+            function computeExtendedStats(results, competing) {
+                const stats = {
+                    lastPlace: null,
+                    most12s: null,
+                    most0pts: null,
+                    biggestJuryFlop: null,
+                    biggestTeleFlop: null,
+                    biggestGap: null,
+                    juryTeleMismatch: null,
+                    highestTeleScore: null,
+                    highestJuryScore: null,
+                    mostCountriesVoted: null
+                };
+
+                const sorted = competing.map(name => {
+                    const r = results[name];
+                    const total = r.juryTotal + r.teleTotal;
+                    const tele12s = Object.values(r.teleVotesGiven || {}).filter(v => v === 12).length;
+                    const jury12s = Object.values(r.juryVotesGiven || {}).filter(v => v === 12).length;
+                    const total12s = tele12s + jury12s;
+                    const countriesGavePts = Object.values(r.teleVotesGiven || {}).filter(v => v > 0).length +
+                                            Object.values(r.juryVotesGiven || {}).filter(v => v > 0).length;
+                    const gap = Math.abs(r.juryTotal - r.teleTotal);
+                    return { name, total, juryTotal: r.juryTotal, teleTotal: r.teleTotal, tele12s, jury12s, total12s, countriesGavePts, gap, juryPlacement: r.juryPlacement, telePlacement: r.telePlacement };
+                });
+
+                // Last place (lowest total points)
+                const lastPlaced = sorted.reduce((worst, c) => c.total < worst.total ? c : worst);
+                stats.lastPlace = lastPlaced.name;
+
+                // Most 12-point receives (combined jury+tele from other countries)
+                const most12s = sorted.reduce((best, c) => c.total12s > best.total12s ? c : best);
+                stats.most12s = most12s.name;
+
+                // Most 0-point results
+                const zeros = sorted.filter(c => c.total === 0);
+                if (zeros.length > 0) {
+                    stats.most0pts = zeros[0].name;
+                }
+
+                // Biggest jury flop: high tele, low jury
+                const juryFlop = sorted.reduce((worst, c) => {
+                    const worstRatio = worst.juryTotal > 0 ? worst.teleTotal / worst.juryTotal : worst.teleTotal;
+                    const cRatio = c.juryTotal > 0 ? c.teleTotal / c.juryTotal : c.teleTotal;
+                    return cRatio > worstRatio ? c : worst;
+                });
+                if (juryFlop.teleTotal > juryFlop.juryTotal) {
+                    stats.biggestJuryFlop = juryFlop.name;
+                }
+
+                // Biggest tele flop: high jury, low tele
+                const teleFlop = sorted.reduce((worst, c) => {
+                    const worstRatio = worst.teleTotal > 0 ? worst.juryTotal / worst.teleTotal : worst.juryTotal;
+                    const cRatio = c.teleTotal > 0 ? c.juryTotal / c.teleTotal : c.juryTotal;
+                    return cRatio > worstRatio ? c : worst;
+                });
+                if (teleFlop.juryTotal > teleFlop.teleTotal) {
+                    stats.biggestTeleFlop = teleFlop.name;
+                }
+
+                // Biggest jury-tele gap
+                const biggestGap = sorted.reduce((worst, c) => c.gap > worst.gap ? c : worst);
+                stats.biggestGap = biggestGap.name;
+
+                // Jury-tele mismatch: jury placed them high, tele placed them low (or vice versa)
+                let maxMismatch = -1;
+                let mismatchName = null;
+                sorted.forEach(c => {
+                    const jP = typeof c.juryPlacement === 'number' ? c.juryPlacement : 99;
+                    const tP = typeof c.telePlacement === 'number' ? c.telePlacement : 99;
+                    const m = Math.abs(jP - tP);
+                    if (m > maxMismatch) { maxMismatch = m; mismatchName = c.name; }
+                });
+                stats.juryTeleMismatch = mismatchName;
+
+                // Highest single televote score
+                const highTele = sorted.reduce((best, c) => c.teleTotal > best.teleTotal ? c : best);
+                stats.highestTeleScore = highTele.name;
+
+                // Highest single jury score
+                const highJury = sorted.reduce((best, c) => c.juryTotal > best.juryTotal ? c : best);
+                stats.highestJuryScore = highJury.name;
+
+                // Most countries that gave points to this entry
+                const mostVotes = sorted.reduce((best, c) => c.countriesGavePts > best.countriesGavePts ? c : best);
+                stats.mostCountriesVoted = mostVotes.name;
+
+                return stats;
+            }
+
+            // ===== LOAD SECRET EXTENDED LEADERBOARD =====
+            async function _loadSecretLeaderboard() {
+                const container = document.getElementById('secretLeaderboardTable');
+                const nav = document.getElementById('secretStatsNav');
+                container.innerHTML = '<div class="text-center text-muted py-4">Loading secret stats…</div>';
+
+                const categories = [
+                    { key: 'lastPlace', label: '💀 Most Last Places', desc: 'Most often finishing in last place' },
+                    { key: 'most12s', label: '🌟 Most 12-Point Receives', desc: 'Most 12-point scores received from other countries' },
+                    { key: 'most0pts', label: '🫥 Most 0-Point Results', desc: 'Most often scoring zero total points' },
+                    { key: 'biggestJuryFlop', label: '📉 Biggest Jury Flop', desc: 'High televote but low jury score' },
+                    { key: 'biggestTeleFlop', label: '📊 Biggest Tele Flop', desc: 'High jury but low televote score' },
+                    { key: 'biggestGap', label: '⚡ Biggest Jury-Tele Gap', desc: 'Largest absolute difference between jury and televote' },
+                    { key: 'juryTeleMismatch', label: '🔀 Jury-Tele Mismatch', desc: 'Biggest placement difference between jury and televote' },
+                    { key: 'highestTeleScore', label: '📺 Highest Televote Score', desc: 'Most televote points in a single simulation' },
+                    { key: 'highestJuryScore', label: '🎵 Highest Jury Score', desc: 'Most jury points in a single simulation' },
+                    { key: 'mostCountriesVoted', label: '🌍 Most Countries Giving Points', desc: 'Most countries that awarded points to this entry' }
+                ];
+
+                let activeCat = categories[0].key;
+
+                nav.innerHTML = categories.map((c, i) =>
+                    `<button class="btn btn-sm ${i === 0 ? 'btn-warning' : 'btn-outline-warning'} me-1 mb-1" data-cat="${c.key}">${c.label}</button>`
+                ).join('');
+
+                const renderCategory = async (catKey) => {
+                    activeCat = catKey;
+                    nav.querySelectorAll('button').forEach(b => {
+                        b.className = b.dataset.cat === catKey ? 'btn btn-sm btn-warning me-1 mb-1' : 'btn btn-sm btn-outline-warning me-1 mb-1';
+                    });
+                    container.innerHTML = '<div class="text-center text-muted py-4">Loading all simulations…</div>';
+
+                    try {
+                        const allDocs = await fetchAllDocs('simulations');
+
+                        const counts = {};
+                        let totalWithExtended = 0;
+                        allDocs.forEach(doc => {
+                            const d = doc.data();
+                            if (d.extended && d.extended[catKey]) {
+                                totalWithExtended++;
+                                const val = d.extended[catKey];
+                                counts[val] = (counts[val] || 0) + 1;
+                            }
+                        });
+
+                        const cat = categories.find(c => c.key === catKey);
+                        const sorted = Object.entries(counts)
+                            .sort(([, a], [, b]) => b - a)
+                            .slice(0, 15);
+
+                        if (sorted.length === 0) {
+                            container.innerHTML = `<div class="text-center text-muted py-4">No data yet for this stat (${allDocs.length} sims scanned).<br>Extended stats are saved from new simulations.</div>`;
+                            return;
+                        }
+
+                        let html = `<p class="text-muted small mb-2">${cat.desc} <span class="badge bg-dark">${totalWithExtended} sims with data</span></p>`;
+                        html += '<table class="table table-striped eurovision-table"><thead><tr><th>#</th><th>Country</th><th>Count</th><th>Rate</th></tr></thead><tbody>';
+                        sorted.forEach(([country, cnt], i) => {
+                            const rate = totalWithExtended > 0 ? ((cnt / totalWithExtended) * 100).toFixed(1) : '0.0';
+                            const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '';
+                            html += `<tr>
+                                <td><strong>${i + 1}</strong> ${medal}</td>
+                                <td><span class="flag-icon flag-icon-${getCountryCode(country)} mr-2"></span>${country}</td>
+                                <td><strong>${cnt}</strong></td>
+                                <td>${rate}%</td>
+                            </tr>`;
+                        });
+                        html += '</tbody></table>';
+                        container.innerHTML = html;
+                    } catch (err) {
+                        console.error('❌ Secret leaderboard load failed:', err);
+                        container.innerHTML = '<div class="text-center text-danger py-4">Failed to load. Check connection.</div>';
+                    }
+                };
+
+                nav.querySelectorAll('button').forEach(b => {
+                    b.addEventListener('click', () => renderCategory(b.dataset.cat));
+                });
+
+                renderCategory(activeCat);
+            }
+
+            // ===== FETCH ALL DOCS FROM A COLLECTION (paginated, no limit) =====
+            async function fetchAllDocs(collectionName, orderByField = 'timestamp') {
+                const allDocs = [];
+                const COLLECTION_SIZE_ESTIMATE = 50000;
+                const BATCH_SIZE = 500;
+                let lastDoc = null;
+                let fetched = 0;
+                while (fetched < COLLECTION_SIZE_ESTIMATE) {
+                    let q = db.collection(collectionName).orderBy(orderByField, 'desc').limit(BATCH_SIZE);
+                    if (lastDoc) q = q.startAfter(lastDoc);
+                    const snap = await q.get();
+                    if (snap.empty) break;
+                    snap.forEach(d => allDocs.push(d));
+                    fetched += snap.size;
+                    lastDoc = snap.docs[snap.docs.length - 1];
+                    if (snap.size < BATCH_SIZE) break;
+                }
+                return allDocs;
+            }
+
             // ===== LOAD LEADERBOARD FROM FIRESTORE =====
             async function loadLeaderboard() {
                 const container = document.getElementById('leaderboardTable');
                 const badge = document.getElementById('totalSimsBadge');
                 try {
-                    // Get total simulation count
-                    const countSnap = await db.collection('simulations').count().get();
-                    const totalSims = countSnap.data().count;
+                    container.innerHTML = '<div class="text-center text-muted py-4">Loading all simulations…</div>';
+                    const allDocs = await fetchAllDocs('simulations');
+                    const totalSims = allDocs.length;
                     badge.textContent = totalSims + ' simulations';
 
-                    // Get top 10 winners using a composite query
-                    // Firestore doesn't support GROUP BY, so we fetch recent results and aggregate client-side
-                    // For production with huge data, use a Cloud Function to maintain a counters collection
-                    const snap = await db.collection('simulations')
-                        .orderBy('timestamp', 'desc')
-                        .limit(1000)
-                        .get();
-
                     const winCounts = {};
-                    snap.forEach(doc => {
+                    allDocs.forEach(doc => {
                         const w = doc.data().winner;
-                        winCounts[w] = (winCounts[w] || 0) + 1;
+                        if (w) winCounts[w] = (winCounts[w] || 0) + 1;
                     });
 
                     const sorted = Object.entries(winCounts)
@@ -1658,7 +1914,7 @@
                         </tr>`;
                     });
                     html += '</tbody></table>';
-                    html += `<small class="text-muted">Based on last ${snap.size} simulations</small>`;
+                    html += `<small class="text-muted">Based on all ${totalSims} simulations</small>`;
                     container.innerHTML = html;
                 } catch (err) {
                     console.error('❌ Leaderboard load failed:', err);
@@ -1732,6 +1988,11 @@
                     });
                 }
             });
+
+            // Utility: promise-based delay for animations
+            function delay(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
 
             // Use the existing #chartContainer defined in HTML (line ~1200) instead of
             // creating a duplicate element with the same id.
@@ -1848,9 +2109,6 @@
 
                     // Build genre & scenography likeability inputs (data must be loaded first)
                     buildLikeabilityUI();
-
-                    // Load global leaderboard
-                    loadLeaderboard();
 
                     console.log('✅ Data loaded successfully from data.json');
                 } catch (error) {
@@ -2376,11 +2634,9 @@
                             }
                         });
                     } else if (isTelevotingRevealed && !isTelevotingStarted) {
-                        // Show break before starting televoting, no table swap
-                        votingHeader.innerHTML = `Preparing Televoting Results... (0/${sortedByJuryPoints.length})`;
+                        // Single transition click: switch into televoting mode and reveal
+                        // the first country immediately (no extra, wasted click).
                         isTelevotingStarted = true;
-                        // No table update needed here, just wait for the next click
-                    } else if (isTelevotingStarted && currentTeleVoteIndex < sortedByJuryPoints.length) {
                         revealNextTelevote();
                     }
                 }
@@ -3091,8 +3347,9 @@
                             const bestT = results[best].juryTotal + results[best].teleTotal;
                             return t > bestT ? c : best;
                         });
-                        saveResultToFirebase(winner, selectedCountries.length, state.selectedVotingSystem).then(() => {
-                            loadLeaderboard(); // refresh leaderboard after save
+                        const extStats = computeExtendedStats(results, competing);
+                        saveResultToFirebase(winner, selectedCountries.length, state.selectedVotingSystem, extStats).then(() => {
+                            loadLeaderboard();
                         });
                     }
                 });
@@ -3414,11 +3671,16 @@
 
                 allCountries.forEach(country => {
                     const genreBonus = genreBonuses[country.genre] || 1;
-                    const genreLikeabilityFactor = (1 + (genreLikeability[country.genre] || 3)) / 4;
+                    const genreLikeabilityFactor = (1 + (state.genreLikeability[country.genre] || 3)) / 4;
 
-                    // Safe scenography likeability with fallback
-                    const scenographyValue = country.scenography && scenographyLikeability[country.scenography] !== undefined
-                        ? scenographyLikeability[country.scenography]
+                    // Safe scenography likeability with fallback — default to the
+                    // "Minimal" key (which always exists) instead of using a possibly
+                    // unknown country.scenography as the lookup key.
+                    const scenographyKey = (country.scenography && country.scenography !== "Minimal")
+                        ? country.scenography
+                        : "Minimal";
+                    const scenographyValue = state.scenographyLikeability[scenographyKey] !== undefined
+                        ? state.scenographyLikeability[scenographyKey]
                         : 3;
                     const scenographyLikeabilityFactor = (1 + scenographyValue) / 4;
 
@@ -4411,8 +4673,7 @@
                             <li><strong>Assign Genres:</strong> Select a genre for each country's song.</li>
                             <li><strong>Auto-Qualifiers:</strong> Mark countries as auto-qualifiers (up to 10, available with 27+ countries selected).</li>
                             <li><strong>Randomize:</strong> Use buttons to randomize odds and genres.</li>
-                            <li><strong>Adjust Diversity:</strong> Use the diversity slider to add variation to jury and televote scores.</li>
-                            <li><strong>Genre Likeability:</strong> Set how well-liked each genre is, affecting voting patterns.</li>
+                            <li><strong>Genre & Scenography Likeability:</strong> Set how well-liked each genre and stage scenography is (1-5), affecting voting patterns.</li>
                             <li><strong>Generate Results:</strong> Click 'GENERATE' to create contest results.</li>
                             <li><strong>View Charts:</strong> See detailed voting charts for semi-finals and finals.</li>
                             <li><strong>Simulate Draw:</strong> Watch a simulation of the semi-final draw.</li>
@@ -4912,8 +5173,15 @@
                 try {
                     const scenario = collectScenarioData();
                     const json = JSON.stringify(scenario);
-                    // Use a URI-safe variant of base64
-                    const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)))
+                    // Use a URI-safe variant of base64. Encode in chunks to avoid
+                    // "Maximum call stack size exceeded" on large scenarios.
+                    const bytes = new TextEncoder().encode(json);
+                    let bin = '';
+                    const CHUNK = 0x8000;
+                    for (let i = 0; i < bytes.length; i += CHUNK) {
+                        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+                    }
+                    const b64 = btoa(bin)
                         .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
                     return b64;
                 } catch (err) {
@@ -5021,6 +5289,11 @@
                         });
                         rows.forEach(r => tbody.appendChild(r));
 
+                        // NOTE: Do NOT renumber rank cells here. Each row carries its own
+                        // correct rank value (it travels with the row when reordered), so
+                        // renumbering to 1..N in visual order would corrupt the real ranking
+                        // whenever the user sorts by a column other than Rank.
+
                         // Update arrows on headers
                         Array.from(headers).forEach(h => h.dataset.sortArrow = '');
                         th.dataset.sortArrow = currentDir === 'asc' ? '▲' : '▼';
@@ -5062,6 +5335,17 @@
 
             // Leaderboard refresh button
             document.getElementById('refreshLeaderboardBtn').addEventListener('click', loadLeaderboard);
+
+            // Leaderboard toggle button
+            document.getElementById('toggleLeaderboardBtn').addEventListener('click', () => {
+                const row = document.getElementById('leaderboardRow');
+                if (row.style.display === 'none') {
+                    row.style.display = '';
+                    loadLeaderboard();
+                } else {
+                    row.style.display = 'none';
+                }
+            });
 
             })();
 
