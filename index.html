@@ -1575,9 +1575,6 @@
             firebase.initializeApp(firebaseConfig);
             const db = firebase.firestore();
 
-            // Utility: promisified setTimeout – used by semi-final draw, qualifiers reveal, and televoting animations
-            const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-
             // ===== SECRET COMMAND SYSTEM =====
             // Trigger: Konami code ↑↑↓↓←→←→BA on keyboard
             const _kseq = [];
@@ -1911,6 +1908,11 @@
             if (!localStorage.getItem('esc_session_id')) {
                 localStorage.setItem('esc_session_id', 'sess_' + Math.random().toString(36).substr(2, 9));
             }
+
+            // Top-level async delay helper. Shared by all async reveal/animation
+            // functions (semi-final draw, qualifier reveal, dynamic voting) so they
+            // don't depend on a closure-scoped copy that may not exist yet.
+            const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
             // ===== CENTRAL STATE =====
             const state = {
@@ -4457,7 +4459,6 @@
                 }
 
                 document.getElementById('nextJuryButton').addEventListener('click', revealNextJury);
-
 
                 async function revealNextTele() {
                     if (!Array.isArray(rows)) {
