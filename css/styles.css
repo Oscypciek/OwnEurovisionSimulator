@@ -1,0 +1,1222 @@
+:root {
+    --main-background: linear-gradient(135deg, #1e5799 0%, #2989d8 50%, #207cca 51%, #7db9e8 100%);
+    --text-color: #000;
+    --heading-color: #FFD700;
+    --card-background: rgba(255, 255, 255, 0.9);
+    --settings-h2-color: #2989d8;
+    --section-header-bg: #2c5282;
+    --section-header-text: #fff;
+    --table-border: #4a5568;
+    --table-cell-border: #cbd5e0;
+    --table-row-hover: #edf2f7;
+    --table-header-bg: #f2f2f2;
+    --table-row-even: #f9f9f9;
+    --table-row-odd: #fff;
+    --non-qualifier-bg: #FFCCCB;
+    --button-info-bg: #17a2b8;
+    --button-info-text: #fff;
+    --button-warning-bg: #ffc107;
+    --button-warning-text: #212529;
+    --button-primary-bg: #007bff;
+    --button-primary-text: #fff;
+    --button-secondary-bg: #6c757d;
+    --button-secondary-text: #fff;
+    --button-success-bg: #28a745;
+    --button-success-text: #fff;
+    --button-danger-bg: #dc3545;
+    --button-danger-text: #fff;
+    --input-bg: #fff;
+    --input-text: #000;
+    --input-border: #ced4da;
+    --select-bg: #fff;
+    --select-text: #000;
+    --select-border: #ced4da;
+    --tele-points-revealed-bg: #FFE4B5;
+    --current-televote-bg: #FFFACD;
+    --jury-points-8-bg: #cd7f32;
+    --jury-points-8-text: #000;
+    --jury-points-10-bg: silver;
+    --jury-points-10-text: #000;
+    --jury-points-12-bg: gold;
+    --jury-points-12-text: #000;
+    --televoted-bg: #d5bdaf;
+    --voting-country-bg: #000;
+    --voting-country-text: #fff;
+    --jury-voted-bg: #d6ccc2;
+    --card-shadow: rgba(31, 38, 135, 0.37);
+    --card-border: rgba(255, 255, 255, 0.18);
+    --button-hover-shadow: rgba(0, 0, 0, 0.2);
+    --text-shadow: rgba(0, 0, 0, 0.5);
+    --aq-checkbox-border: #ccc;
+    --aq-checkbox-checked-border: #FFD700;
+    --aq-checkbox-checked-text: #000;
+    --btn-pink-bg: #FF69B4;
+    --btn-pink-border: #FF69B4;
+    --btn-pink-text: #fff;
+    --btn-pink-hover-bg: #FF1493;
+    --btn-pink-hover-border: #FF1493;
+    --btn-pink-hover-text: #fff;
+    --points-low-bg: #ADD8E6;
+    --points-low-text: #000;
+    --simulation-area-bg: #f8f9fa;
+    --moving-up-bg: green;
+    --moving-down-bg: red;
+    --rank-box-bg: orange;
+    --rank-box-text: #fff;
+    --aq-label-text: #666;
+    --chart-text-color: #1a202c;
+    --footer-text-color: rgba(255, 255, 255, 0.8);
+    --accordion-bg: #f8f9fa;
+    --accordion-header-bg: #e9ecef;
+    --accordion-header-text: #000;
+}
+
+body.dark-mode {
+    --main-background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 50%, #2a2a2a 51%, #3a3a3a 100%);
+    --text-color: #e0e0e0;
+    --heading-color: #FFD700;
+    --card-background: #1e1e1e;
+    --settings-h2-color: #4da6ff;
+    --section-header-bg: #333;
+    --section-header-text: #e0e0e0;
+    --table-border: #555;
+    --table-cell-border: #666;
+    --table-row-hover: #333;
+    --table-header-bg: #444;
+    --table-row-even: #282828;
+    --table-row-odd: #222;
+    --non-qualifier-bg: #442222;
+    --button-info-bg: #138496;
+    --button-info-text: #e0e0e0;
+    --button-warning-bg: #e0a800;
+    --button-warning-text: #212529;
+    --button-primary-bg: #0056b3;
+    --button-primary-text: #e0e0e0;
+    --button-secondary-bg: #5a6268;
+    --button-secondary-text: #e0e0e0;
+    --button-success-bg: #218838;
+    --button-success-text: #e0e0e0;
+    --button-danger-bg: #c82333;
+    --button-danger-text: #e0e0e0;
+    --input-bg: #333;
+    --input-text: #e0e0e0;
+    --input-border: #555;
+    --select-bg: #333;
+    --select-text: #e0e0e0;
+    --select-border: #555;
+    --tele-points-revealed-bg: #664400;
+    --current-televote-bg: #665500;
+    --jury-points-8-bg: #cd7f32;
+    --jury-points-8-text: #000;
+    --jury-points-10-bg: silver;
+    --jury-points-10-text: #000;
+    --jury-points-12-bg: gold;
+    --jury-points-12-text: #000;
+    --televoted-bg: #20282e;
+    --voting-country-bg: #000;
+    --voting-country-text: #fff;
+    --jury-voted-bg: #181818;
+    --card-shadow: rgba(255, 255, 255, 0.2);
+    --card-border: rgba(255, 255, 255, 0.18);
+    --button-hover-shadow: rgba(255, 255, 255, 0.2);
+    --text-shadow: rgba(0, 0, 0, 0.5);
+    --aq-checkbox-border: #555;
+    --aq-checkbox-checked-border: #FFD700;
+    --aq-checkbox-checked-text: #000;
+    --btn-pink-bg: #FF69B4;
+    --btn-pink-border: #FF69B4;
+    --btn-pink-text: #e0e0e0;
+    --btn-pink-hover-bg: #FF1493;
+    --btn-pink-hover-border: #FF1493;
+    --btn-pink-hover-text: #e0e0e0;
+    --points-low-bg: #4682B4;
+    --points-low-text: #fff;
+    --simulation-area-bg: #222;
+    --moving-up-bg: green;
+    --moving-down-bg: red;
+    --rank-box-bg: orange;
+    --rank-box-text: #e0e0e0;
+    --aq-label-text: #999;
+    --chart-text-color: #D3D3D3;
+    --footer-text-color: #D3D3D3;
+    --accordion-bg: #444;
+    --accordion-header-bg: #555;
+    --accordion-header-text: #e0e0e0;
+}
+
+body {
+    color: var(--text-color);
+}
+
+.eurovision-simulator {
+    background: var(--main-background);
+    min-height: 100vh;
+    padding: 20px;
+}
+
+.eurovision-simulator h1 {
+    color: var(--heading-color);
+    font-size: 3rem;
+    text-shadow: 2px 2px 4px var(--text-shadow);
+}
+
+.menu-card {
+    position: sticky;
+    top: 8px;
+    z-index: 100;
+    transition: box-shadow 0.3s ease;
+}
+
+.menu-card,
+.settings-card {
+    background: var(--card-background);
+    border-radius: 15px;
+    box-shadow: 0 8px 32px 0 var(--card-shadow);
+    backdrop-filter: blur(4px);
+    border: 1px solid var(--card-border);
+    margin-bottom: 20px;
+}
+
+.menu-card .btn {
+    margin-bottom: 8px;
+    margin-right: 4px;
+    font-weight: bold;
+    transition: all 0.3s ease;
+}
+
+.menu-card .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px var(--button-hover-shadow);
+}
+
+.menu-card .btn i {
+    margin-right: 6px;
+}
+
+/* Menu sections: clear visual hierarchy with grouping */
+.menu-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.menu-section:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.menu-section:first-child {
+    padding-top: 0;
+}
+
+.menu-section-title {
+    display: inline-flex;
+    align-items: center;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: var(--settings-h2-color);
+    margin: 0 12px 0 0;
+    font-weight: 800;
+    min-width: 120px;
+    opacity: 0.8;
+}
+
+.menu-section-title i {
+    margin-right: 6px;
+    font-size: 1rem;
+}
+
+.menu-utilities {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 4px 0 12px 0;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.menu-utilities .btn {
+    margin-bottom: 0;
+}
+
+/* Hero "GENERATE" button: cleaner gold gradient with animated glow */
+.menu-btn-hero {
+    padding: 14px 28px !important;
+    font-size: 1.15rem !important;
+    letter-spacing: 0.06em;
+    font-weight: 700 !important;
+    background: linear-gradient(135deg, #f5a623 0%, #f7c948 50%, #ffd700 100%) !important;
+    border: none !important;
+    color: #1a1a2e !important;
+    box-shadow: 0 4px 20px rgba(245, 166, 35, 0.4);
+    flex-grow: 1;
+    transition: all 0.3s ease;
+}
+
+.menu-btn-hero:hover {
+    background: linear-gradient(135deg, #e6951a 0%, #f5b830 50%, #f7c948 100%) !important;
+    box-shadow: 0 6px 28px rgba(245, 166, 35, 0.6), 0 0 40px rgba(255, 215, 0, 0.25);
+    transform: translateY(-2px);
+}
+
+/* Status badge for #selectedCount: color changes based on country count */
+#selectedCount {
+    display: inline-block;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 1rem;
+    font-weight: 600;
+    transition: background 0.3s ease, color 0.3s ease;
+    margin: 6px 0 12px 0;
+    color: #555 !important;
+    background: #ececec;
+}
+
+#selectedCount.status-empty {
+    background: #f0f0f0;
+    color: #888 !important;
+}
+
+#selectedCount.status-low {
+    background: #fff4d4;
+    color: #b97a00 !important;
+}
+
+#selectedCount.status-ok {
+    background: #d6f4dc;
+    color: #1f7a3f !important;
+}
+
+#selectedCount.status-perfect {
+    background: linear-gradient(135deg, #FFD700, #FFA500);
+    color: #5b3500 !important;
+    box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.2);
+}
+
+#selectedCount.status-over {
+    background: #ffd6d6;
+    color: #b30000 !important;
+}
+
+@media (max-width: 768px) {
+    .menu-section-title {
+        min-width: 100%;
+        margin-bottom: 6px;
+    }
+
+    .menu-utilities {
+        justify-content: flex-start;
+    }
+}
+
+.settings-card h2 {
+    color: var(--settings-h2-color);
+    margin-top: 20px;
+    margin-bottom: 15px;
+}
+
+.section-header {
+    background-color: var(--section-header-bg);
+    color: var(--section-header-text);
+    padding: 10px;
+    border-radius: 8px 8px 0 0;
+    font-weight: bold;
+    text-align: center;
+}
+
+.selection-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 2px solid var(--table-border);
+    border-radius: 10px;
+    overflow: hidden;
+    font-size: 0.92rem;
+}
+
+.selection-table th,
+.selection-table td {
+    border: 1px solid var(--table-cell-border);
+    padding: 10px 10px;
+    vertical-align: middle;
+}
+
+.selection-table th {
+    background: var(--table-header-bg);
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.selection-table tbody tr:nth-child(even) {
+    background: var(--table-row-even);
+}
+
+.selection-table tbody tr:nth-child(odd) {
+    background: var(--table-row-odd);
+}
+
+.selection-table tbody tr:hover {
+    background-color: var(--table-row-hover);
+    outline: 2px solid #f5a623;
+    outline-offset: -2px;
+}
+
+.custom-panel-box {
+    border: 2px solid var(--table-border);
+    border-radius: 0 0 10px 10px;
+    padding: 12px;
+    background: var(--table-row-odd);
+}
+
+.eurovision-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 14px;
+}
+
+.eurovision-table th,
+.eurovision-table td {
+    border: 1px solid var(--table-cell-border);
+    padding: 4px;
+    text-align: center;
+}
+
+.eurovision-table th {
+    background-color: var(--table-header-bg);
+    font-weight: bold;
+    text-align: left;
+}
+
+.eurovision-table .receiving-country {
+    text-align: right;
+    font-weight: bold;
+    padding-right: 10px;
+}
+
+.eurovision-table .flag-icon {
+    margin-left: 5px;
+}
+
+.rotate-header {
+    height: 140px;
+    white-space: nowrap;
+    padding: 5px 0;
+}
+
+.rotate-header .flag-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 15px;
+}
+
+.rotate-header .flag-icon {
+    font-size: 12px;
+}
+
+.rotate-header .country-name {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    padding-top: 5px;
+    text-align: left;
+    max-height: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rotate-header > div {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: left;
+}
+
+.points-column {
+    transition: display 0.5s ease-in-out;
+}
+
+.points-12 {
+    background-color: var(--jury-points-12-bg) !important;
+    color: var(--jury-points-12-text) !important;
+    font-weight: bold !important;
+}
+
+.points-10 {
+    background-color: var(--jury-points-10-bg) !important;
+    color: var(--jury-points-10-text) !important;
+    font-weight: bold !important;
+}
+
+.points-8 {
+    background-color: var(--jury-points-8-bg) !important;
+    color: var(--jury-points-8-text) !important;
+    font-weight: bold !important;
+}
+
+.points-7,
+.points-6,
+.points-5,
+.points-4,
+.points-3,
+.points-2,
+.points-1 {
+    background-color: var(--points-low-bg) !important;
+    color: var(--points-low-text) !important;
+    font-weight: bold !important;
+}
+
+.self-vote {
+    background-color: var(--voting-country-bg) !important;
+    color: var(--voting-country-text) !important;
+}
+
+.total-column {
+    font-weight: bold;
+    background-color: var(--table-header-bg);
+}
+
+.btn-pink {
+    background-color: var(--btn-pink-bg);
+    border-color: var(--btn-pink-border);
+    color: var(--btn-pink-text);
+}
+
+.btn-pink:hover {
+    background-color: var(--btn-pink-hover-bg);
+    border-color: var(--btn-pink-hover-border);
+    color: var(--btn-pink-hover-text);
+}
+
+.placement {
+    font-weight: bold;
+    text-decoration: underline;
+}
+
+.form-check-input {
+    width: 1.5em;
+    height: 1.5em;
+}
+
+.odds-input {
+    width: 70px;
+}
+
+.non-qualifier {
+    background-color: var(--non-qualifier-bg) !important;
+}
+
+.checkbox-container {
+    display: flex;
+    align-items: center;
+    margin-bottom: 5px;
+}
+
+.country-checkbox {
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+    accent-color: #f5a623;
+    cursor: pointer;
+}
+
+.aq-checkbox {
+    appearance: none;
+    width: 1.5em;
+    height: 1.5em;
+    border: 1px solid var(--aq-checkbox-border);
+    border-radius: 3px;
+    margin-left: 5px;
+    background-color: var(--jury-points-12-bg);
+    cursor: pointer;
+}
+
+.aq-checkbox:checked {
+    background-color: var(--jury-points-12-bg);
+    border-color: var(--aq-checkbox-checked-border);
+}
+
+.aq-checkbox:checked::before {
+    content: '\2714';
+    display: block;
+    text-align: center;
+    color: var(--aq-checkbox-checked-text);
+    font-size: 1em;
+    line-height: 1.5em;
+}
+
+.country-name {
+    margin-left: 5px;
+}
+
+.eurovision-table tr:nth-child(even) {
+    background-color: var(--table-row-even);
+}
+
+.eurovision-table tr:hover {
+    background-color: var(--table-row-hover);
+}
+
+.table-striped > tbody > tr:nth-of-type(odd) {
+    background-color: var(--table-row-odd);
+}
+
+.table-striped > tbody > tr:nth-of-type(even) {
+    background-color: var(--table-row-even);
+}
+
+.table-striped > tbody > tr.non-qualifier:nth-of-type(odd),
+.table-striped > tbody > tr.non-qualifier:nth-of-type(even) {
+    background-color: var(--non-qualifier-bg) !important;
+}
+
+#simulationArea {
+    background-color: var(--simulation-area-bg);
+    padding: 20px;
+    border-radius: 10px;
+    margin-top: 20px;
+}
+
+#simulationArea h3 {
+    color: var(--settings-h2-color);
+    margin-bottom: 15px;
+}
+
+#simulationArea table {
+    background-color: var(--table-row-odd);
+}
+
+.tele-points-revealed {
+    background-color: var(--tele-points-revealed-bg) !important;
+    font-weight: bold;
+    transition: background-color 0.5s ease;
+}
+
+.receiving-country {
+    transition: background-color 0.5s ease;
+}
+
+.eurovision-table tbody {
+    position: relative;
+}
+
+.eurovision-table tbody tr {
+    transition: transform 0.8s ease-in-out;
+    position: relative;
+}
+
+.rank {
+    transition: all 0.8s ease-in-out;
+}
+
+.fade-in {
+    animation: fadeIn 0.8s ease-in-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.moving-up::after,
+.moving-down::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    width: 15px;
+    height: 100%;
+    transition: opacity 0.8s ease-in-out;
+}
+
+.moving-up::after {
+    background-color: var(--moving-up-bg);
+}
+
+.moving-down::after {
+    background-color: var(--moving-down-bg);
+}
+
+/* Scoped styles for split-table ESC Dynamic Voting mode */
+.esc-split-board .eurovision-table tr {
+    transition: transform 0.5s ease-in-out;
+    position: relative;
+}
+
+.esc-split-board .moving-up::after,
+.esc-split-board .moving-down::after {
+    left: auto;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 0;
+    height: 0;
+    background-color: transparent;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+}
+
+.esc-split-board .moving-up::after {
+    border-bottom: 5px solid var(--moving-up-bg);
+}
+
+.esc-split-board .moving-down::after {
+    border-top: 5px solid var(--moving-down-bg);
+}
+
+.esc-split-board .current-jury-header {
+    width: 80px;
+}
+
+.esc-split-board .eurovision-table td.current-jury {
+    width: 80px;
+    text-align: center;
+}
+
+.esc-split-board .eurovision-table td.current-jury.jury-points-8 {
+    background-color: var(--jury-points-8-bg) !important;
+    color: var(--jury-points-8-text);
+    font-weight: bold;
+    padding: 2px 5px;
+    border-radius: 3px;
+}
+
+.esc-split-board .eurovision-table td.current-jury.jury-points-10 {
+    background-color: var(--jury-points-10-bg) !important;
+    color: var(--jury-points-10-text);
+    font-weight: bold;
+    padding: 2px 5px;
+    border-radius: 3px;
+}
+
+.esc-split-board .eurovision-table td.current-jury.jury-points-12 {
+    background-color: var(--jury-points-12-bg) !important;
+    color: var(--jury-points-12-text);
+    font-weight: bold;
+    padding: 2px 5px;
+    border-radius: 3px;
+}
+
+.esc-split-board .eurovision-table tr.televoted {
+    background-color: var(--televoted-bg) !important;
+}
+
+.esc-split-board .eurovision-table td.current-jury.voting-country {
+    background-color: var(--voting-country-bg) !important;
+    color: var(--voting-country-text);
+}
+
+.esc-split-board .eurovision-table tr.jury-voted {
+    background-color: var(--jury-voted-bg) !important;
+}
+
+.reveal-button {
+    width: 100%;
+    font-size: 1.5em;
+    padding: 15px;
+    margin-top: 20px;
+}
+
+#timerDisplay {
+    font-size: 24px;
+    font-weight: bold;
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.current-televote {
+    background-color: var(--current-televote-bg);
+}
+
+#revealTelevotingButton {
+    font-size: 1.5em;
+    padding: 15px;
+}
+
+.semi-final-charts {
+    display: none;
+    color: var(--chart-text-color);
+}
+
+#chartContainer {
+    display: none;
+    margin-top: 20px;
+    padding: 20px;
+    background-color: var(--simulation-area-bg);
+    border-radius: 10px;
+    color: var(--chart-text-color);
+}
+
+#results {
+    background-color: var(--card-background);
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 8px 32px 0 var(--card-shadow);
+}
+
+#results:empty {
+    display: none;
+}
+
+#dynamicVotingArea {
+    width: 100%;
+    margin-top: 20px;
+    margin-bottom: 20px;
+    background-color: var(--card-background);
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 8px 32px 0 var(--card-shadow);
+}
+
+#dynamicVotingArea:empty {
+    display: none;
+}
+
+#leaderboardTable table {
+    margin-bottom: 0;
+}
+
+#leaderboardTable .flag-icon,
+#secretLeaderboardTable .flag-icon {
+    margin-right: 6px;
+}
+
+.genre-select,
+.scenography-select {
+    width: 100px;
+}
+
+.genre-likeability,
+.scenography-likeability {
+    width: 50px;
+    margin-left: 5px;
+}
+
+#genreLikeability,
+#scenographyLikeability {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    gap: 6px;
+}
+
+.aq-label {
+    font-size: 0.8em;
+    color: var(--aq-label-text);
+    display: block;
+    text-align: center;
+    margin-bottom: 2px;
+}
+
+#customContestants {
+    min-height: 20px;
+}
+
+.rank-box {
+    background-color: var(--rank-box-bg);
+    color: var(--rank-box-text);
+    padding: 2px 5px;
+    border-radius: 3px;
+    font-weight: bold;
+    display: inline-block;
+    min-width: 30px;
+    text-align: center;
+}
+
+.accordion {
+    background-color: var(--accordion-bg);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.accordion .accordion-item {
+    background-color: var(--accordion-bg);
+    border: 1px solid var(--table-cell-border);
+    border-radius: 8px;
+    margin-bottom: 4px;
+    overflow: hidden;
+}
+
+.accordion .accordion-header {
+    background-color: var(--accordion-header-bg);
+    color: var(--accordion-header-text);
+}
+
+.accordion .accordion-button {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.accordion .accordion-button:not(.collapsed) {
+    background-color: var(--accordion-header-bg);
+    color: var(--accordion-header-text);
+    box-shadow: none;
+}
+
+.accordion .accordion-collapse {
+    background-color: var(--accordion-bg);
+    padding: 10px;
+}
+
+body.dark-mode .btn-primary {
+    background-color: var(--button-primary-bg);
+    color: var(--button-primary-text);
+}
+
+body.dark-mode .btn-secondary {
+    background-color: var(--button-secondary-bg);
+    color: var(--button-secondary-text);
+}
+
+body.dark-mode .btn-success {
+    background-color: var(--button-success-bg);
+    color: var(--button-success-text);
+}
+
+body.dark-mode .btn-danger {
+    background-color: var(--button-danger-bg);
+    color: var(--button-danger-text);
+}
+
+body.dark-mode .btn-info {
+    background-color: var(--button-info-bg);
+    color: var(--button-info-text);
+}
+
+body.dark-mode .btn-warning {
+    background-color: var(--button-warning-bg);
+    color: var(--button-warning-text);
+}
+
+body.dark-mode .accordion-button {
+    background-color: var(--accordion-header-bg);
+    color: var(--accordion-header-text);
+}
+
+body.dark-mode input,
+body.dark-mode select {
+    background-color: var(--input-bg);
+    color: var(--input-text);
+    border-color: var(--input-border);
+}
+
+body.dark-mode .table th,
+body.dark-mode .table td,
+body.dark-mode .eurovision-table th,
+body.dark-mode .eurovision-table td {
+    color: var(--text-color);
+}
+
+body.dark-mode .card:not(.menu-card):not(.settings-card) {
+    background-color: #262626;
+    border-color: #444;
+    color: var(--text-color);
+}
+
+body.dark-mode .modal-content {
+    background-color: #2d3748;
+    color: #e2e8f0;
+    border-color: #4a5568;
+}
+
+body.dark-mode .modal-header,
+body.dark-mode .modal-footer {
+    border-color: #4a5568;
+}
+
+body.dark-mode .modal-header .btn-close {
+    filter: invert(1);
+}
+
+body.dark-mode #welcomeModal .modal-body h4 {
+    color: #63b3ed !important;
+}
+
+body.dark-mode #welcomeModal .modal-body p {
+    color: #cbd5e0 !important;
+}
+
+body.dark-mode .text-muted {
+    color: #a0aec0 !important;
+}
+
+.song-info-inputs {
+    padding-top: 5px;
+    border-top: 1px solid var(--table-cell-border);
+}
+
+.song-info-inputs input,
+.song-info-inputs select {
+    background-color: var(--input-bg);
+    color: var(--input-text);
+    border: 1px solid var(--input-border);
+}
+
+.song-info-inputs input::placeholder {
+    color: var(--aq-label-text);
+    font-style: italic;
+}
+
+.app-footer {
+    color: var(--footer-text-color);
+    opacity: 0.8;
+    font-size: 0.8rem;
+}
+
+/* ===== TASTEFUL FESTIVE / WINTER THEME ===== */
+body.festive-theme {
+    --main-background: radial-gradient(circle at 20% 10%, rgba(255, 223, 128, 0.14) 0%, transparent 40%),
+        linear-gradient(160deg, #102a4c 0%, #1b4d89 48%, #2b6cb0 100%);
+}
+
+body.dark-mode.festive-theme {
+    --main-background: radial-gradient(circle at 20% 10%, rgba(255, 215, 100, 0.08) 0%, transparent 45%),
+        linear-gradient(160deg, #070b14 0%, #0f172a 55%, #162238 100%);
+}
+
+#snowCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1040;
+    display: none;
+}
+
+body.festive-theme #snowCanvas {
+    display: block;
+}
+
+.festive-garland {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 14px;
+    pointer-events: none;
+    z-index: 1045;
+    justify-content: space-around;
+    align-items: flex-start;
+    padding: 0 24px;
+    overflow: hidden;
+}
+
+body.festive-theme .festive-garland {
+    display: flex;
+}
+
+.festive-garland::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 224, 130, 0.35), transparent);
+}
+
+.festive-light {
+    width: 5px;
+    height: 5px;
+    margin-top: 3px;
+    border-radius: 50%;
+    opacity: 0.75;
+    animation: festiveBreath 4.5s ease-in-out infinite;
+}
+
+.festive-light--gold {
+    background: #ffe082;
+    box-shadow: 0 0 8px 2px rgba(255, 224, 130, 0.55);
+}
+
+.festive-light--ice {
+    background: #bae6fd;
+    box-shadow: 0 0 8px 2px rgba(186, 230, 253, 0.5);
+    animation-delay: 1.5s;
+}
+
+.festive-light--warm {
+    background: #fecdd3;
+    box-shadow: 0 0 8px 2px rgba(254, 205, 211, 0.45);
+    animation-delay: 3s;
+}
+
+@keyframes festiveBreath {
+    0%, 100% {
+        opacity: 0.45;
+        transform: scale(0.92);
+    }
+    50% {
+        opacity: 0.95;
+        transform: scale(1.1);
+    }
+}
+
+body.festive-theme .eurovision-simulator h1 {
+    text-shadow: 0 2px 14px rgba(255, 215, 0, 0.35), 2px 2px 4px var(--text-shadow);
+}
+
+body.festive-theme .eurovision-simulator h1::after {
+    content: ' ❄';
+    font-size: 0.52em;
+    vertical-align: middle;
+    color: #e0f2fe;
+    text-shadow: 0 0 12px rgba(186, 230, 253, 0.75);
+}
+
+body.festive-theme .menu-card,
+body.festive-theme .settings-card {
+    border-top: 2px solid rgba(255, 215, 100, 0.45);
+}
+
+body.festive-theme .menu-btn-hero {
+    box-shadow: 0 4px 22px rgba(245, 166, 35, 0.42), 0 0 0 1px rgba(255, 240, 180, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .festive-light {
+        animation: none;
+    }
+    body.festive-theme #snowCanvas {
+        display: none;
+    }
+}
+
+/* ===== v1.4.0 FEATURES: RECAP CARD, AUTOPLAY BAR, PLAYER VOTE, AUTOSAVE ===== */
+.autosave-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(41, 137, 216, 0.12);
+    border: 1px solid rgba(41, 137, 216, 0.35);
+    margin-bottom: 14px;
+}
+
+body.dark-mode .autosave-banner {
+    background: rgba(77, 166, 255, 0.14);
+    border-color: rgba(77, 166, 255, 0.35);
+    color: var(--text-color);
+}
+
+.dynamic-controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    border-radius: 10px;
+    background: var(--table-header-bg);
+    border: 1px solid var(--table-cell-border);
+}
+
+.dynamic-controls-bar .form-select-sm {
+    width: auto;
+    min-width: 140px;
+}
+
+.recap-card {
+    background: var(--card-background);
+    border: 2px solid rgba(245, 166, 35, 0.5);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 24px;
+    box-shadow: 0 6px 24px var(--card-shadow);
+}
+
+.recap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.recap-tile {
+    background: var(--table-row-even);
+    border: 1px solid var(--table-cell-border);
+    border-radius: 10px;
+    padding: 12px;
+}
+
+.recap-tile-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--settings-h2-color);
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.recap-tile-value {
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.recap-tile-sub {
+    font-size: 0.85rem;
+    opacity: 0.8;
+}
+
+.player-vote-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 8px;
+}
+
+.player-vote-slot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.player-vote-pts {
+    min-width: 42px;
+    text-align: center;
+    font-weight: 700;
+    border-radius: 6px;
+    padding: 4px 6px;
+    background: var(--table-header-bg);
+    border: 1px solid var(--table-cell-border);
+}
+
+.player-vote-pts--12 {
+    background: var(--jury-points-12-bg);
+    color: var(--jury-points-12-text);
+}
+
+.player-vote-pts--10 {
+    background: var(--jury-points-10-bg);
+    color: var(--jury-points-10-text);
+}
+
+.player-vote-pts--8 {
+    background: var(--jury-points-8-bg);
+    color: var(--jury-points-8-text);
+}
+
+.ro-badge {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--table-header-bg);
+    border: 1px solid var(--table-cell-border);
+    margin-right: 6px;
+}
+
+
