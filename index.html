@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eurovision Song Contest Simulator with Semi-Finals and Dynamic Voting</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flag-icon-css/3.5.0/css/flag-icon.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
+    <script defer src="js/state.js"></script>
+    <script defer src="js/festive.js"></script>
+    <script defer src="js/firebase.js"></script>
+    <script defer src="js/contestants.js"></script>
+    <script defer src="js/voting.js"></script>
+    <script defer src="js/results.js"></script>
+    <script defer src="js/dynamic-voting.js"></script>
+    <script defer src="js/scenarios.js"></script>
+    <script defer src="js/main.js"></script>
+</head>
+
+<body>
+
+    <!-- Welcome Modal -->
+    <div class="modal fade" id="welcomeModal" tabindex="-1" aria-labelledby="welcomeModalLabel" aria-hidden="true"
+        data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header"
+                    style="background: linear-gradient(135deg, #1e5799 0%,#2989d8 50%,#207cca 51%,#7db9e8 100%); color: white;">
+                    <h5 class="modal-title" id="welcomeModalLabel">🎵 Welcome to Eurovision Simulator! 🎵</h5>
+                </div>
+                <div class="modal-body text-center">
+                    <h4 style="color: #2989d8; margin-bottom: 20px;">Join Our Community!</h4>
+                    <p style="font-size: 16px; margin-bottom: 20px;">
+                        Welcome to the ultimate Eurovision Song Contest simulator! 🌟<br>
+                        Create your own contests, predict results, and have fun!
+                    </p>
+                    <p style="font-size: 16px; margin-bottom: 25px;">
+                        <strong>Join our Reddit community</strong> to share your simulations,<br>
+                        discuss strategies, and connect with other Eurovision fans!
+                    </p>
+                    <a href="https://www.reddit.com/r/YourOwnESC/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg"
+                        style="background-color: #FF4500; border-color: #FF4500; margin-bottom: 15px;">
+                        <strong>📱 Visit r/YourOwnESC</strong>
+                    </a>
+                    <p style="font-size: 14px; color: #666; margin-top: 20px;">
+                        This message will only appear once. Enjoy the simulator!
+                    </p>
+                </div>
+                <div class="modal-footer" style="justify-content: center;">
+                    <button type="button" class="btn btn-success btn-lg" data-bs-dismiss="modal">Let's Start! 🎉</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="eurovision-simulator container-fluid">
+        <h1 class="text-center mb-4">YOUR VERY OWN EUROVISION SIMULATOR</h1>
+
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card menu-card">
+                    <div class="card-body">
+
+                        <!-- Top utilities row: help / theme -->
+                        <div class="menu-utilities">
+                            <button id="instructionsButton" class="btn btn-outline-info btn-sm" title="How does this simulator work?"><i class="bi bi-question-circle"></i>Help</button>
+                            <button id="whatsNewButton" class="btn btn-outline-warning btn-sm" title="See what's new in the latest version"><i class="bi bi-megaphone-fill"></i>What's new</button>
+                            <button id="toggleDarkMode" class="btn btn-outline-secondary btn-sm" title="Toggle light/dark theme"><i class="bi bi-moon-stars-fill"></i>Dark mode</button>
+                            <button id="toggleFestiveMode" class="btn btn-outline-info btn-sm" title="Toggle winter snowfall and festive accents"><i class="bi bi-snow2"></i>Winter</button>
+                            <button id="toggleLeaderboardBtn" class="btn btn-outline-success btn-sm" title="Show/hide global leaderboard"><i class="bi bi-trophy-fill"></i>Leaderboard</button>
+                        </div>
+
+                        <!-- Run simulation: hero action -->
+                        <div class="menu-section">
+                            <span class="menu-section-title"><i class="bi bi-lightning-charge-fill"></i>Run</span>
+                            <button id="generateButton" class="btn menu-btn-hero" title="Run the contest with the current settings"><i class="bi bi-play-fill"></i>GENERATE</button>
+                            <button id="resetButton" class="btn btn-outline-danger" title="Clear current results and re-enable the settings panel"><i class="bi bi-arrow-counterclockwise"></i>Reset</button>
+                        </div>
+
+                        <!-- View static results -->
+                        <div class="menu-section">
+                            <span class="menu-section-title"><i class="bi bi-bar-chart-line-fill"></i>View Results</span>
+                            <button id="finaleButton" class="btn btn-success" disabled title="Show the Grand Final results table and charts"><i class="bi bi-trophy-fill"></i>Final</button>
+                            <button id="semiFinal1Button" class="btn btn-info" disabled title="Show Semi-Final 1 results and charts"><i class="bi bi-1-circle-fill"></i>Semi 1</button>
+                            <button id="semiFinal2Button" class="btn btn-info" disabled title="Show Semi-Final 2 results and charts"><i class="bi bi-2-circle-fill"></i>Semi 2</button>
+                        </div>
+
+                        <!-- Live simulation -->
+                        <div class="menu-section">
+                            <span class="menu-section-title"><i class="bi bi-broadcast"></i>Live Simulation</span>
+                            <button id="simulateSemiDrawButton" class="btn btn-primary" disabled title="Animate the semi-final allocation draw"><i class="bi bi-shuffle"></i>Semi Draw</button>
+                            <button id="simulateButton" class="btn btn-secondary" disabled title="Animate the live televoting reveal of a semi-final"><i class="bi bi-tv-fill"></i>Semi-Final</button>
+                            <button id="dynamicVotingButton" class="btn btn-warning" disabled title="Run the interactive Grand Final reveal (jury, then televoting)"><i class="bi bi-mic-fill"></i>Final Voting</button>
+                            <button id="dynamicESCVotingButton" class="btn btn-warning" disabled title="Full ESC-style voting reveal (semis + final)"><i class="bi bi-music-note-beamed"></i>ESC Voting</button>
+                        </div>
+
+                        <!-- Scenarios save/load -->
+                        <div class="menu-section">
+                            <span class="menu-section-title"><i class="bi bi-folder2"></i>Scenarios</span>
+                            <button id="saveScenarioButton" class="btn btn-success" title="Download the current setup as a JSON scenario file"><i class="bi bi-floppy-fill"></i>Save</button>
+                            <button id="loadScenarioButton" class="btn btn-info" title="Load a scenario from a previously saved JSON file"><i class="bi bi-folder2-open"></i>Load</button>
+                            <input type="file" id="loadScenarioInput" style="display: none;" accept=".json">
+                        </div>
+
+                        <!-- Quick tools -->
+                        <div class="menu-section">
+                            <span class="menu-section-title"><i class="bi bi-tools"></i>Quick Tools</span>
+                            <button id="big5HostButton" class="btn btn-primary" title="Auto-select France, Germany, Italy, Spain, UK + a host country (all marked as auto-qualifiers, fills out to 27 countries)"><i class="bi bi-stars"></i>Big 5 + Host</button>
+                            <button id="classic37Button" class="btn btn-outline-primary" title="Classic 37-country ESC setup: Big 5 + Host (AQ) + 31 countries with randomized odds, genres and scenographies"><i class="bi bi-globe-europe-africa"></i>Classic 37</button>
+                            <button id="randomEscButton" class="btn btn-warning" title="Randomly pick 26 currently-active countries and randomize odds, genres and scenographies"><i class="bi bi-dice-5-fill"></i>Random ESC</button>
+                            <button id="exportCsvButton" class="btn btn-outline-secondary" disabled title="Download the most recent final results as a CSV file"><i class="bi bi-filetype-csv"></i>Export CSV</button>
+                            <button id="exportPngButton" class="btn btn-outline-secondary" disabled title="Save the currently visible results as a PNG image"><i class="bi bi-image"></i>Export PNG</button>
+                            <button id="shareLinkButton" class="btn btn-outline-info" title="Copy a URL that contains the current scenario to clipboard"><i class="bi bi-share-fill"></i>Share Setup</button>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="dynamicVotingArea" class="mb-4"></div>
+
+        <!-- Global Leaderboard -->
+        <div class="row mb-4" id="leaderboardRow" style="display: none;">
+            <div class="col-12">
+                <div class="card settings-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h2 style="margin:0;">🏆 Global Leaderboard</h2>
+                            <div>
+                                <span class="badge bg-secondary me-2" id="totalSimsBadge">0 simulations</span>
+                                <button id="refreshLeaderboardBtn" class="btn btn-outline-primary btn-sm"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+                            </div>
+                        </div>
+                        <small class="text-muted">Top 10 countries by wins across all simulations worldwide</small>
+                        <div id="leaderboardTable" class="mt-3" style="max-height: 420px; overflow-y: auto;">
+                            <div class="text-center text-muted py-4">Loading leaderboard…</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-12">
+                <div class="card settings-card">
+                    <div class="card-body">
+                        <h2>Select Participating Countries and Set Odds<br> (11-50 countries semi-finals starting with
+                            27, odds → lower is better):</h2>
+                        <h3 id="selectedCount" class="status-empty">Total Selected Countries: 0/50</h3>
+
+                        <div id="autosaveBanner" class="autosave-banner" style="display: none;">
+                            <span id="autosaveMessage">Saved session found from your previous visit.</span>
+                            <div class="d-flex gap-2">
+                                <button id="restoreAutosaveBtn" type="button" class="btn btn-primary btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Restore Setup</button>
+                                <button id="dismissAutosaveBtn" type="button" class="btn btn-outline-secondary btn-sm">Dismiss</button>
+                            </div>
+                        </div>
+
+                        <div class="row mb-2">
+                            <div class="col-md-6">
+                                <input type="search" id="countrySearch" class="form-control" placeholder="🔍 Filter countries by name (in all categories)…">
+                            </div>
+                            <div class="col-md-6 d-flex align-items-center">
+                                <small class="text-muted" id="countrySearchHint">Tip: type a country name to hide everything else. Empty to clear filter.</small>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="participantsYear" class="form-label">Year to load participants:</label>
+                                <input type="number" id="participantsYear" class="form-control" min="1956" max="2100" value="2025">
+                            </div>
+                            <div class="col-md-6 d-flex align-items-end">
+                                <button id="loadParticipantsButton" class="btn btn-warning w-100">Load Participants</button>
+                            </div>
+                        </div>
+
+                        <div class="accordion" id="countryAccordion">
+                            <!-- Current Contestants -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="headingCurrent">
+                                    <button class="accordion-button" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#collapseCurrent" aria-expanded="true"
+                                        aria-controls="collapseCurrent">
+                                        Current Contestants
+                                    </button>
+                                </h2>
+                                <div id="collapseCurrent" class="accordion-collapse collapse show"
+                                    aria-labelledby="headingCurrent" data-bs-parent="#countryAccordion">
+                                    <div class="accordion-body">
+                                        <div class="overflow-auto" style="max-height: 400px;">
+                                            <table id="currentContestants" class="selection-table w-100"></table>
+                                        </div>
+                                        <button id="selectAllCurrent" class="btn btn-primary mt-2">Select All Current</button>
+                                        <button id="unselectAllCurrent" class="btn btn-secondary mt-2 ms-2">Unselect All Current</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Old Contestants -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="headingOld">
+                                    <button class="accordion-button collapsed" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#collapseOld"
+                                        aria-expanded="false" aria-controls="collapseOld">
+                                        Non-Current Contestants
+                                    </button>
+                                </h2>
+                                <div id="collapseOld" class="accordion-collapse collapse"
+                                    aria-labelledby="headingOld" data-bs-parent="#countryAccordion">
+                                    <div class="accordion-body">
+                                        <div class="overflow-auto" style="max-height: 400px;">
+                                            <table id="oldContestants" class="selection-table w-100"></table>
+                                        </div>
+                                        <button id="selectAllOld" class="btn btn-primary mt-2">Select All Non-Current</button>
+                                        <button id="unselectAllOld" class="btn btn-secondary mt-2 ms-2">Unselect All Non-Current</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Rest of Europe -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="headingRestEurope">
+                                    <button class="accordion-button collapsed" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#collapseRestEurope"
+                                        aria-expanded="false" aria-controls="collapseRestEurope">
+                                        Rest of Europe
+                                    </button>
+                                </h2>
+                                <div id="collapseRestEurope" class="accordion-collapse collapse"
+                                    aria-labelledby="headingRestEurope" data-bs-parent="#countryAccordion">
+                                    <div class="accordion-body">
+                                        <div class="overflow-auto" style="max-height: 400px;">
+                                            <table id="restEuropeContestants" class="selection-table w-100"></table>
+                                        </div>
+                                        <button id="selectAllRestOfEurope" class="btn btn-primary mt-2">Select All Rest of Europe</button>
+                                        <button id="unselectAllRestOfEurope" class="btn btn-secondary mt-2 ms-2">Unselect All Rest of Europe</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- North America -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="headingNorthAmerica">
+                                    <button class="accordion-button collapsed" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#collapseNorthAmerica"
+                                        aria-expanded="false" aria-controls="collapseNorthAmerica">
+                                        North America
+                                    </button>
+                                </h2>
+                                <div id="collapseNorthAmerica" class="accordion-collapse collapse"
+                                    aria-labelledby="headingNorthAmerica" data-bs-parent="#countryAccordion">
+                                    <div class="accordion-body">
+                                        <div class="overflow-auto" style="max-height: 400px;">
+                                            <table id="northAmericaContestants" class="selection-table w-100"></table>
+                                        </div>
+                                        <button id="selectAllNorthAmerica" class="btn btn-primary mt-2">Select All North America</button>
+                                        <button id="unselectAllNorthAmerica" class="btn btn-secondary mt-2 ms-2">Unselect All North America</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- South America -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="headingSouthAmerica">
+                                    <button class="accordion-button collapsed" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#collapseSouthAmerica"
+                                        aria-expanded="false" aria-controls="collapseSouthAmerica">
+                                        South America
+                                    </button>
+                                </h2>
+                                <div id="collapseSouthAmerica" class="accordion-collapse collapse"
+                                    aria-labelledby="headingSouthAmerica" data-bs-parent="#countryAccordion">
+                                    <div class="accordion-body">
+                                        <div class="overflow-auto" style="max-height: 400px;">
+                                            <table id="southAmericaContestants" class="selection-table w-100"></table>
+                                        </div>
+                                        <button id="selectAllSouthAmerica" class="btn btn-primary mt-2">Select All South America</button>
+                                        <button id="unselectAllSouthAmerica" class="btn btn-secondary mt-2 ms-2">Unselect All South America</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Africa -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="headingAfrica">
+                                    <button class="accordion-button collapsed" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#collapseAfrica"
+                                        aria-expanded="false" aria-controls="collapseAfrica">
+                                        Africa
+                                    </button>
+                                </h2>
+                                <div id="collapseAfrica" class="accordion-collapse collapse"
+                                    aria-labelledby="headingAfrica" data-bs-parent="#countryAccordion">
+                                    <div class="accordion-body">
+                                        <div class="overflow-auto" style="max-height: 400px;">
+                                            <table id="africaContestants" class="selection-table w-100"></table>
+                                        </div>
+                                        <button id="selectAllAfrica" class="btn btn-primary mt-2">Select All Africa</button>
+                                        <button id="unselectAllAfrica" class="btn btn-secondary mt-2 ms-2">Unselect All Africa</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Asia -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="headingAsia">
+                                    <button class="accordion-button collapsed" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#collapseAsia"
+                                        aria-expanded="false" aria-controls="collapseAsia">
+                                        Asia
+                                    </button>
+                                </h2>
+                                <div id="collapseAsia" class="accordion-collapse collapse"
+                                    aria-labelledby="headingAsia" data-bs-parent="#countryAccordion">
+                                    <div class="accordion-body">
+                                        <div class="overflow-auto" style="max-height: 400px;">
+                                            <table id="asiaContestants" class="selection-table w-100"></table>
+                                        </div>
+                                        <button id="selectAllAsia" class="btn btn-primary mt-2">Select All Asia</button>
+                                        <button id="unselectAllAsia" class="btn btn-secondary mt-2 ms-2">Unselect All Asia</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Oceania -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="headingOceania">
+                                    <button class="accordion-button collapsed" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#collapseOceania"
+                                        aria-expanded="false" aria-controls="collapseOceania">
+                                        Oceania
+                                    </button>
+                                </h2>
+                                <div id="collapseOceania" class="accordion-collapse collapse"
+                                    aria-labelledby="headingOceania" data-bs-parent="#countryAccordion">
+                                    <div class="accordion-body">
+                                        <div class="overflow-auto" style="max-height: 400px;">
+                                            <table id="oceaniaContestants" class="selection-table w-100"></table>
+                                        </div>
+                                        <button id="selectAllOceania" class="btn btn-primary mt-2">Select All Oceania</button>
+                                        <button id="unselectAllOceania" class="btn btn-secondary mt-2 ms-2">Unselect All Oceania</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Custom Contestants (single unified panel) -->
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="headingCustom">
+                                    <button class="accordion-button collapsed" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#collapseCustom"
+                                        aria-expanded="false" aria-controls="collapseCustom">
+                                        Custom Contestants
+                                    </button>
+                                </h2>
+                                <div id="collapseCustom" class="accordion-collapse collapse"
+                                    aria-labelledby="headingCustom" data-bs-parent="#countryAccordion">
+                                    <div class="accordion-body">
+                                        <div class="row g-3">
+                                            <div class="col-md-5">
+                                                <div class="section-header">Custom Contestants</div>
+                                                <div class="overflow-auto" style="max-height: 400px;">
+                                                    <table id="customContestants" class="selection-table w-100"></table>
+                                                </div>
+                                                <button id="selectAllCustom" class="btn btn-primary mt-2">Select All Custom</button>
+                                                <button id="unselectAllCustom" class="btn btn-secondary mt-2 ms-2">Unselect All Custom</button>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="section-header">Add Contestant</div>
+                                                <div class="custom-panel-box">
+                                                    <input class="form-control mb-2" placeholder="Name" id="custom_name">
+                                                    <input class="form-control mb-2" placeholder="Code (e.g. ch)" id="custom_code">
+                                                    <input class="form-control mb-2" placeholder="Flag URL (https://...)" id="custom_flag">
+                                                    <button class="btn btn-success w-100 mt-2" id="add_contestant">Add +</button>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <div class="section-header">Save / Load</div>
+                                                <div class="custom-panel-box">
+                                                    <button class="btn btn-success w-100 mb-2" id="export_custom">Export</button>
+                                                    <button class="btn btn-info w-100" id="import_custom">Import</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row mt-4">
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header bg-primary text-white">Odds Controls</div>
+                                    <div class="card-body">
+                                        <div class="row mb-3">
+                                            <div class="col-6">
+                                                <button id="randomizeButton" class="btn btn-success w-100">Randomize All Odds</button>
+                                            </div>
+                                            <div class="col-6">
+                                                <button id="defaultOddsButton" class="btn btn-info w-100">Default Odds (100)</button>
+                                            </div>
+                                        </div>
+                                        <div class="row mb-3">
+                                            <div class="col-6">
+                                                <button id="randomizeJuryButton" class="btn btn-outline-success w-100">Randomize Jury Odds</button>
+                                            </div>
+                                            <div class="col-6">
+                                                <button id="randomizeTeleButton" class="btn btn-outline-success w-100">Randomize Tele Odds</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header bg-secondary text-white">Odds Settings</div>
+                                    <div class="card-body">
+                                        <div class="mb-3">
+                                            <label for="maxOddsDifference" class="form-label">Max Jury-Tele Odds Difference:</label>
+                                            <input type="number" id="maxOddsDifference" class="form-control" value="75" min="0" max="499">
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-6">
+                                                <label for="minOdds" class="form-label">Min Odds:</label>
+                                                <input type="number" id="minOdds" class="form-control" value="1" min="1" max="500">
+                                            </div>
+                                            <div class="col-6">
+                                                <label for="maxOdds" class="form-label">Max Odds:</label>
+                                                <input type="number" id="maxOdds" class="form-control" value="500" min="1" max="500">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button id="randomizeGenresButton" class="btn btn-secondary w-100 mt-2">Randomize Genres</button>
+                        <button id="randomizeScenographiesButton" class="btn btn-secondary w-100 mt-2">Randomize Scenographies</button>
+                        <button id="randomizeGenreLikeabilityButton" class="btn btn-secondary w-100 mt-2">Randomize Genre Likeability</button>
+                        <button id="randomizeScenographyLikeabilityButton" class="btn btn-secondary w-100 mt-2">Randomize Scenography Likeability</button>
+
+                        <div class="mt-4">
+                            <label for="revealTime" class="form-label">Time before revealing qualifier (seconds):</label>
+                            <select id="revealTime" class="form-select">
+                                <option value="5">5</option>
+                                <option value="10" selected>10</option>
+                                <option value="15">15</option>
+                            </select>
+                        </div>
+
+                        <div class="mt-4">
+                            <p class="mt-2">Genre Likeability: 1 (Least Liked) to 5 (Most Liked)</p>
+                            <small class="text-muted">Higher likeability (5) improves a country's odds, while lower likeability (1) worsens them.</small>
+                            <h3 class="mt-4">Genre Likeability</h3>
+                            <div id="genreLikeability"></div>
+                        </div>
+
+                        <div class="mt-4">
+                            <p class="mt-2">Scenography Likeability: 1 (Least Liked) to 5 (Most Liked)</p>
+                            <small class="text-muted">Higher likeability (5) improves a country's odds, while lower likeability (1) worsens them.</small>
+                            <h3 class="mt-4">Scenography Likeability</h3>
+                            <div id="scenographyLikeability"></div>
+                        </div>
+
+                        <div class="mt-4">
+                            <label for="votingSystem" class="form-label">Voting System:</label>
+                            <select id="votingSystem" class="form-select">
+                                <option value="current">1-8, 10, 12 with Jury Voting in Semi-Finals</option>
+                                <option value="noJurySemi">1-8, 10, 12 without Jury Voting in Semi-Finals</option>
+                            </select>
+                        </div>
+
+                        <div class="card mt-4">
+                            <div class="card-header bg-dark text-white">Contest Rules &amp; Interactive Options</div>
+                            <div class="card-body">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" id="includeRotwCheckbox">
+                                    <label class="form-check-label" for="includeRotwCheckbox">
+                                        🌍 Include <strong>Rest of the World (ROTW)</strong> televote in the Grand Final (and Semi-Finals)
+                                    </label>
+                                </div>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" id="simulateRunningOrderCheckbox">
+                                    <label class="form-check-label" for="simulateRunningOrderCheckbox">
+                                        🎭 Simulate <strong>Running Order</strong> (assigns 1st/2nd half slots with subtle Eurovision slot bias)
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="enablePlayerVoteCheckbox">
+                                    <label class="form-check-label" for="enablePlayerVoteCheckbox">
+                                        🗳️ <strong>Cast My Own Votes</strong> (pick your 12–1 pts as a country or Guest Voter)
+                                    </label>
+                                </div>
+
+                                <div id="playerVotePanel" class="mt-3 pt-3 border-top" style="display: none;">
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-md-5">
+                                            <label for="playerVoteAs" class="form-label small fw-bold">Vote As:</label>
+                                            <select id="playerVoteAs" class="form-select form-select-sm">
+                                                <option value="__GUEST__">Guest Voter (Your Vote)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label for="playerVoteMode" class="form-label small fw-bold">Which Ballots:</label>
+                                            <select id="playerVoteMode" class="form-select form-select-sm">
+                                                <option value="both">Jury &amp; Televote</option>
+                                                <option value="tele">Televote Only</option>
+                                                <option value="jury">Jury Only</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3 d-flex align-items-end gap-2">
+                                            <button type="button" id="fillPlayerVotesBtn" class="btn btn-outline-primary btn-sm w-100">Auto-fill empty</button>
+                                            <button type="button" id="clearPlayerVotesBtn" class="btn btn-outline-secondary btn-sm">Clear</button>
+                                        </div>
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-6" id="playerJurySection">
+                                            <h6 class="fw-bold mb-2">Your Jury Top 10</h6>
+                                            <div id="playerJurySlots" class="player-vote-grid"></div>
+                                        </div>
+                                        <div class="col-md-6" id="playerTeleSection">
+                                            <h6 class="fw-bold mb-2">Your Televote Top 10</h6>
+                                            <div id="playerTeleSlots" class="player-vote-grid"></div>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted d-block mt-2">Any unfilled slots are filled automatically using the simulator odds. In Semi-Finals, only votes for entries competing in that Semi-Final apply.</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="chartContainer" class="mt-4"></div>
+        <div id="results" class="mt-4"></div>
+
+        <template id="tpl-country-row">
+            <tr>
+                <td>
+                    <div class="checkbox-container">
+                        <input class="form-check-input country-checkbox" type="checkbox">
+                        <span class="aq-label">AQ</span>
+                        <input class="aq-checkbox" type="checkbox" title="Auto-qualifier">
+                        <span class="country-name"></span>
+                    </div>
+                    <div class="odds-inputs">
+                        <input type="number" class="form-control jury-odds-input" min="1" max="500" value="100" placeholder="Jury Odds">
+                        <input type="number" class="form-control tele-odds-input" min="1" max="500" value="100" placeholder="Tele Odds">
+                    </div>
+                    <select class="genre-select"></select>
+                    <select class="scenography-select"></select>
+                    <div class="song-info-inputs mt-2">
+                        <input type="text" class="form-control song-title-input" placeholder="Song Title (optional)" style="font-size: 0.85em; margin-bottom: 3px;">
+                        <input type="text" class="form-control artist-name-input" placeholder="Artist Name (optional)" style="font-size: 0.85em; margin-bottom: 3px;">
+                        <select class="form-control language-select" style="font-size: 0.85em;">
+                            <option value="">Language (optional)</option>
+                            <option value="English">English</option>
+                            <option value="Native">Native Language</option>
+                            <option value="French">French</option>
+                            <option value="Italian">Italian</option>
+                            <option value="Spanish">Spanish</option>
+                            <option value="German">German</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </td>
+            </tr>
+        </template>
+
+        <template id="tpl-result-row">
+            <tr>
+                <td class="rank-col"></td>
+                <td style="text-align: right;"><span class="country-label"></span><span class="flag-icon ms-2"></span></td>
+                <td style="font-style: italic;" class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre-col"></td>
+                <td class="sceno-col">Minimal</td>
+                <td class="points jury-pts-col"></td>
+                <td class="points tele-pts-col"></td>
+                <td class="points total-pts-col"></td>
+                <td class="placement jury-place-col"></td>
+                <td class="placement tele-place-col"></td>
+            </tr>
+        </template>
+
+        <template id="tpl-voting-chart">
+            <div class="table-responsive">
+                <table class="table table-striped eurovision-table">
+                    <thead><tr><th class="recv-header">Receiving Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th class="voter-headers"></th><th>Total</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </template>
+
+        <template id="tpl-voter-header">
+            <th class="rotate-header"><div class="country-name"></div><div class="flag-container"><span class="flag-icon"></span></div></th>
+        </template>
+
+        <template id="tpl-chart-row">
+            <tr>
+                <td class="receiving-country"><span class="recv-name"></span><span class="flag-icon"></span></td>
+                <td style="font-style: italic;" class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre-col"></td>
+                <td class="vote-cells"></td>
+                <td class="total-column"></td>
+            </tr>
+        </template>
+
+        <template id="tpl-dyn-esc-table">
+            <div>
+                <h2>Dynamic ESC Voting Simulation</h2>
+                <div id="votingHeader" style="font-size: 1.5em; font-weight: bold; margin-bottom: 10px; text-align: center;"></div>
+                <div class="row" id="tableContainer">
+                    <div class="col-md-6 table-column" id="leftTable"><div class="table-responsive"><table class="table table-striped eurovision-table" id="topHalfTable"><thead><tr><th>Rank</th><th>Receiving Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th class="current-jury-header">Current Jury</th><th>Jury Points</th><th>Televoting</th><th>Total</th></tr></thead><tbody></tbody></table></div></div>
+                    <div class="col-md-6 table-column" id="rightTable"><div class="table-responsive"><table class="table table-striped eurovision-table" id="bottomHalfTable"><thead><tr><th>Rank</th><th>Receiving Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th class="current-jury-header">Current Jury</th><th>Jury Points</th><th>Televoting</th><th>Total</th></tr></thead><tbody></tbody></table></div></div>
+                </div>
+                <button id="nextVoteButton" class="btn btn-primary mt-3 reveal-button">Next Vote</button>
+            </div>
+        </template>
+
+        <template id="tpl-dyn-esc-row">
+            <tr data-country="">
+                <td class="rank"></td>
+                <td class="receiving-country"><span class="cname"></span><span class="flag-icon"></span></td>
+                <td style="font-style: italic;" class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre"></td>
+                <td class="current-jury"></td>
+                <td class="jury-points">0</td>
+                <td class="tele-points">0</td>
+                <td class="total-column">0</td>
+            </tr>
+        </template>
+
+        <template id="tpl-dyn-voting-table">
+            <div>
+                <h2>Dynamic Voting Simulation</h2>
+                <div class="table-responsive"><table class="table table-striped eurovision-table"><thead><tr><th>Rank</th><th>Receiving Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th>Jury Points</th><th class="voter-headers-dyn"></th><th>Televoting</th><th>Total</th></tr></thead><tbody></tbody></table></div>
+                <button id="nextJuryButton" class="btn btn-primary mt-3 reveal-button">Reveal Next Jury</button>
+                <button id="revealTelevotingButton" class="btn btn-success mt-3 reveal-button" style="display: none;">Reveal Televoting</button>
+                <div id="debugInfo" class="mt-3"></div>
+            </div>
+        </template>
+
+        <template id="tpl-dyn-voting-row">
+            <tr data-country="">
+                <td class="rank"></td>
+                <td class="receiving-country"><span class="cname"></span><span class="flag-icon"></span></td>
+                <td style="font-style: italic;" class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre"></td>
+                <td class="jury-points">0</td>
+                <td class="vote-cells-dyn"></td>
+                <td class="tele-points">0</td>
+                <td class="total-column">0</td>
+            </tr>
+        </template>
+
+        <footer class="text-center mt-4 pb-3 app-footer">
+            Eurovision Simulator &mdash; v1.4.0
+        </footer>
+    </div>
+</body>
+
+</html>
