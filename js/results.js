@@ -5,11 +5,13 @@
     function formatPlacementCell(cell, placement, score, totalCount) {
         cell.innerHTML = '';
         if (score === 0) {
+            cell.dataset.sortValue = String(totalCount);
             const span = document.createElement('span');
             span.className = 'text-danger fw-bold';
             span.textContent = `${totalCount} (0p)`;
             cell.appendChild(span);
         } else {
+            delete cell.dataset.sortValue;
             cell.textContent = placement;
         }
     }
@@ -18,6 +20,7 @@
         const countryCell = row.cells[1];
         const label = row.querySelector('.country-label');
         const flag = row.querySelector('.flag-icon');
+        countryCell.dataset.sortValue = countryName;
         countryCell.querySelector('.ro-badge')?.remove();
         if (runningOrder && label) {
             const ro = document.createElement('span');
@@ -40,6 +43,9 @@
             const votes = isTele ? voteResults[voter]?.teleVotesGiven : voteResults[voter]?.juryVotesGiven;
             return votes && Object.keys(votes).length > 0;
         });
+        if (activeVoters.length === 0) {
+            return null;
+        }
 
         const sortedCountries = Object.keys(voteResults)
             .filter(country => voteResults[country].isCompeting)
@@ -515,7 +521,9 @@
 
                 const cellValue = (row) => {
                     const c = row.cells[colIndex];
-                    return c ? c.textContent.trim() : '';
+                    if (!c) return '';
+                    const raw = c.dataset.sortValue !== undefined ? c.dataset.sortValue : c.textContent;
+                    return raw.trim();
                 };
                 const isNumericColumn = rows.every(r => {
                     const v = cellValue(r).replace(/[,\s]/g, '');
@@ -536,11 +544,14 @@
 
                 Array.from(headers).forEach(h => {
                     h.dataset.sortArrow = '';
-                    const base = h.textContent.replace(/\s*[▲▼]\s*$/, '');
-                    h.textContent = base;
+                    h.querySelector('.sort-indicator')?.remove();
                 });
-                th.dataset.sortArrow = currentDir === 'asc' ? '▲' : '▼';
-                th.textContent = `${th.textContent} ${th.dataset.sortArrow}`;
+                const arrow = currentDir === 'asc' ? '▲' : '▼';
+                th.dataset.sortArrow = arrow;
+                const indicator = document.createElement('span');
+                indicator.className = 'sort-indicator';
+                indicator.textContent = ` ${arrow}`;
+                th.appendChild(indicator);
             });
         });
     }

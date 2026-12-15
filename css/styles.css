@@ -907,11 +907,25 @@ body.dark-mode select {
     border-color: var(--input-border);
 }
 
-body.dark-mode .table th,
-body.dark-mode .table td,
 body.dark-mode .eurovision-table th,
 body.dark-mode .eurovision-table td {
     color: var(--text-color);
+}
+
+body.dark-mode .eurovision-table th {
+    background-color: var(--table-header-bg);
+}
+
+body.dark-mode .eurovision-table tbody tr:nth-child(even) {
+    background-color: var(--table-row-even);
+    --bs-table-striped-bg: var(--table-row-even);
+    --bs-table-accent-bg: var(--table-row-even);
+}
+
+body.dark-mode .eurovision-table tbody tr:nth-child(odd) {
+    background-color: var(--table-row-odd);
+    --bs-table-striped-bg: var(--table-row-odd);
+    --bs-table-accent-bg: var(--table-row-odd);
 }
 
 body.dark-mode .card:not(.menu-card):not(.settings-card) {
@@ -1217,6 +1231,104 @@ body.dark-mode .autosave-banner {
     background: var(--table-header-bg);
     border: 1px solid var(--table-cell-border);
     margin-right: 6px;
+}
+
+.fc-hero-subtitle {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.fc-panel {
+    background: var(--card-background);
+    color: var(--text-color);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    box-shadow: 0 6px 24px var(--card-shadow);
+    backdrop-filter: blur(4px);
+}
+
+.fan-contest-card .fc-host-panel {
+    border-left: 4px solid #ffc107;
+}
+
+.fan-contest-card .fc-video-wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #000;
+}
+
+body.dark-mode .fan-contest-card .btn-outline-dark {
+    color: #e9ecef;
+    border-color: #adb5bd;
+}
+
+body.dark-mode .fan-contest-card .btn-outline-dark:hover {
+    color: #212529;
+    background-color: #e9ecef;
+}
+
+.mode-chooser-screen {
+    min-height: 70vh;
+}
+
+body.mode-choosing #menuCardRow,
+body.mode-choosing #settingsRow,
+body.mode-choosing #leaderboardRow,
+body.mode-choosing #results,
+body.mode-choosing #chartContainer,
+body.mode-choosing #dynamicVotingArea {
+    display: none !important;
+}
+
+.mode-option-card {
+    background: var(--card-background);
+    color: var(--text-color);
+    border: 1px solid var(--table-cell-border);
+    border-radius: 12px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mode-option-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+}
+
+.mode-option-card--beta {
+    border-top: 4px solid #dc3545;
+}
+
+.mode-option-icon {
+    font-size: 2rem;
+    line-height: 1;
+}
+
+.fc-browse-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+}
+
+.fc-browse-item {
+    border: 1px solid var(--table-cell-border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: var(--table-row-odd);
+    color: var(--text-color);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+body.dark-mode .mode-option-card {
+    background: #262626;
+    border-color: #444;
+}
+
+body.dark-mode .fc-browse-item {
+    background: #282828;
+    border-color: #4a5568;
 }
 
 

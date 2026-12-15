@@ -70,6 +70,23 @@
             }
         });
 
+        const extraCountries = [];
+        const seenExtra = new Set();
+        scenario.selectedCountriesData.forEach(item => {
+            const isBase = state.baseCountrySet && state.baseCountrySet.has(item.name);
+            const isCustom = state.customContestants.includes(item.name);
+            if (!isBase && !isCustom && !seenExtra.has(item.name)) {
+                seenExtra.add(item.name);
+                extraCountries.push({
+                    name: item.name,
+                    code: state.countryCodeMapData[item.name] || ''
+                });
+            }
+        });
+        if (extraCountries.length > 0) {
+            scenario.extraCountries = extraCountries;
+        }
+
         document.querySelectorAll('.genre-likeability').forEach(input => {
             const g = input.dataset.genre;
             if (g) scenario.genreLikeability[g] = parseInt(input.value, 10) || 3;
@@ -120,6 +137,27 @@
             ESC.contestants.createCountryTable('customContestants', state.customContestants);
         }
 
+        // 2b. Restore any extra historical/loaded countries not in base data.json
+        if (Array.isArray(scenario.extraCountries) && scenario.extraCountries.length > 0) {
+            let addedCurrent = false;
+            scenario.extraCountries.forEach(entry => {
+                const name = typeof entry === 'string' ? entry : entry?.name;
+                const code = typeof entry === 'object' ? utils.sanitizeCssIdent(entry?.code || '') : '';
+                if (!name) return;
+                if (code && !state.countryCodeMapData[name]) {
+                    state.countryCodeMapData[name] = code;
+                }
+                if (!findCheckboxByCountryName(name) && !state.currentContestants.includes(name)) {
+                    state.currentContestants.push(name);
+                    addedCurrent = true;
+                }
+            });
+            if (addedCurrent) {
+                state.contestantLists.currentContestants = state.currentContestants;
+                ESC.contestants.createCountryTable('currentContestants', state.currentContestants);
+            }
+        }
+
         // 3. Apply country-specific data safely (without CSS selector interpolation)
         scenario.selectedCountriesData.forEach(countryData => {
             const checkbox = findCheckboxByCountryName(countryData.name);
@@ -156,7 +194,12 @@
             if (aqCb) aqCb.checked = Boolean(countryData.isAQ);
         });
 
-        // 4. Apply genre & scenography likeability
+        // 4. Reset & apply genre & scenography likeability
+        state.genres.forEach(g => { state.genreLikeability[g] = 3; });
+        state.scenographies.forEach(s => { state.scenographyLikeability[s] = 3; });
+        ESC.contestants.updateGenreLikeabilityUI();
+        ESC.contestants.updateScenographyLikeabilityUI();
+
         if (scenario.genreLikeability && typeof scenario.genreLikeability === 'object') {
             document.querySelectorAll('.genre-likeability').forEach(input => {
                 const g = input.dataset.genre;
@@ -232,6 +275,7 @@
         try {
             const scenario = collectScenarioData();
             if (scenario.selectedCountriesData.length === 0 && scenario.customContestants.length === 0) {
+                localStorage.removeItem(AUTOSAVE_KEY);
                 return;
             }
             localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(scenario));
@@ -395,21 +439,36 @@
         }
 
         ESC.contestants.updateAQCheckboxStatus();
+        let currentAQCount = document.querySelectorAll('.selection-table .aq-checkbox:checked').length;
+        let newlyMarkedAQ = 0;
+        let aqLimitHit = false;
         aqTargetCheckboxes.forEach(cb => {
             const aqCb = cb.closest('td')?.querySelector('.aq-checkbox');
             if (aqCb && totalSelected >= MIN_FOR_AQ) {
                 aqCb.disabled = false;
-                aqCb.checked = true;
+                if (!aqCb.checked) {
+                    if (currentAQCount < 10) {
+                        aqCb.checked = true;
+                        currentAQCount++;
+                        newlyMarkedAQ++;
+                    } else {
+                        aqLimitHit = true;
+                    }
+                }
             }
         });
+        scheduleAutosave();
 
         let msg = '';
         if (notFound.length) {
             msg += `Could not find ${notFound.length} target(s): ${notFound.join(', ')}\n`;
             msg += '(Make sure the host name matches an entry in one of the country lists exactly.)\n\n';
         }
-        msg += `Auto-qualifiers set: ${aqTargetCheckboxes.length}\n`;
+        msg += `Auto-qualifiers set: ${newlyMarkedAQ} (total AQ: ${currentAQCount}/10)\n`;
         msg += `Total countries selected: ${totalSelected}`;
+        if (aqLimitHit) {
+            msg += '\n\nNote: Maximum 10 auto-qualifiers reached — some targets were not marked AQ.';
+        }
         if (totalSelected < MIN_FOR_AQ) {
             msg += `\n\nNot enough current contestants available to reach ${MIN_FOR_AQ}. Add more from other regions/custom tables to enable AQ.`;
         }

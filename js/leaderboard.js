@@ -18,7 +18,8 @@
     }
 
     function getApiBase() {
-        return LEADERBOARD_API_URL.trim().replace(/\/+$/, '');
+        const url = ESC.API_BASE_URL || LEADERBOARD_API_URL;
+        return String(url || '').trim().replace(/\/+$/, '');
     }
 
     function canSubmit(quiet = false) {
@@ -166,8 +167,8 @@
         if (zeros.length > 0) stats.most0pts = zeros[0].name;
 
         const juryFlop = entries.reduce((worst, c) => {
-            const worstRatio = worst.juryTotal > 0 ? worst.teleTotal / worst.juryTotal : worst.teleTotal;
-            const cRatio = c.juryTotal > 0 ? c.teleTotal / c.juryTotal : c.teleTotal;
+            const worstRatio = worst.teleTotal / Math.max(0.5, worst.juryTotal);
+            const cRatio = c.teleTotal / Math.max(0.5, c.juryTotal);
             return cRatio > worstRatio ? c : worst;
         });
         if (juryFlop.teleTotal > juryFlop.juryTotal) {
@@ -175,8 +176,8 @@
         }
 
         const teleFlop = entries.reduce((worst, c) => {
-            const worstRatio = worst.teleTotal > 0 ? worst.juryTotal / worst.teleTotal : worst.juryTotal;
-            const cRatio = c.teleTotal > 0 ? c.juryTotal / c.teleTotal : c.juryTotal;
+            const worstRatio = worst.juryTotal / Math.max(0.5, worst.teleTotal);
+            const cRatio = c.juryTotal / Math.max(0.5, c.teleTotal);
             return cRatio > worstRatio ? c : worst;
         });
         if (teleFlop.juryTotal > teleFlop.teleTotal) {

@@ -56,14 +56,6 @@
             return;
         }
 
-        // Validations passed — lock Load Participants controls during contest
-        const loadBtn = document.getElementById('loadParticipantsButton');
-        if (loadBtn) loadBtn.style.display = 'none';
-        const yearInput = document.getElementById('participantsYear');
-        const yearLabel = document.querySelector("label[for='participantsYear']");
-        if (yearInput) yearInput.style.display = 'none';
-        if (yearLabel) yearLabel.style.display = 'none';
-
         ESC.dynamicVoting.cancelActiveAnimations();
         if (dynamicVotingArea) dynamicVotingArea.innerHTML = '';
         if (chartContainer) {
@@ -79,6 +71,13 @@
 
         requestAnimationFrame(() => {
             if (selectedCountries.length > 26) {
+                const loadBtn = document.getElementById('loadParticipantsButton');
+                if (loadBtn) loadBtn.style.display = 'none';
+                const yearInput = document.getElementById('participantsYear');
+                const yearLabel = document.querySelector("label[for='participantsYear']");
+                if (yearInput) yearInput.style.display = 'none';
+                if (yearLabel) yearLabel.style.display = 'none';
+
                 const contestResults = ESC.voting.runContest(selectedCountries, genreBonuses);
                 state.semiFinal1Results = contestResults.semiFinal1;
                 state.semiFinal2Results = contestResults.semiFinal2;
@@ -118,11 +117,8 @@
             const results = state.finalResults.results;
             const competing = Object.keys(results).filter(c => results[c].isCompeting);
             if (competing.length > 0) {
-                const winner = competing.reduce((best, c) => {
-                    const t = results[c].juryTotal + results[c].teleTotal;
-                    const bestT = results[best].juryTotal + results[best].teleTotal;
-                    return t > bestT ? c : best;
-                });
+                const sortedWinners = [...competing].sort((a, b) => ESC.voting.tiebreaker(results[a], results[b]));
+                const winner = sortedWinners[0];
                 const extStats = ESC.leaderboard.computeExtendedStats(results, competing);
                 ESC.leaderboard.saveResult(winner, selectedCountries.length, state.selectedVotingSystem, extStats)
                     .then((saved) => {
@@ -327,14 +323,44 @@
             <div class="modal-dialog modal-lg">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="whatsNewModalLabel">Eurovision Simulator - Version 1.4.0 Updates!</h5>
+                        <h5 class="modal-title" id="whatsNewModalLabel">Eurovision Simulator - Version 1.5.0 Updates!</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
                         <div class="alert alert-info" role="alert">
                             <strong>I'm Back &amp; Big Updates!</strong><br>
-                            Originally created by <strong>u/Successful_Sky7328</strong>, maintained and expanded by <strong>u/alexsemilos</strong>. After a 5-month break, the simulator got a major cleanup, tons of bug fixes, and brand-new interactive features!
+                            Originally created by <strong>u/Successful_Sky7328</strong>, maintained and expanded by <strong>u/alexsemilos</strong>. Now featuring a standalone <strong>Community Fan Contest Mode (Beta)</strong> alongside the AI Simulator!
                         </div>
+                        <h6>Version 1.5.0 (by u/alexsemilos) <span class="badge bg-warning text-dark">FAN CONTEST MODE (BETA) &amp; FIXES!</span></h6>
+                        <ul>
+                            <li style="color:green;"><strong>&lt;NEW FEATURE (BETA)&gt; Community Fan Contest Mode:</strong>
+                                <ul>
+                                    <li><strong>Real-Song Editions (No Account Needed)</strong> - host or join real-song contests on a dedicated page (<code>fan-contest.html</code>) using a simple 6-character invite code.</li>
+                                    <li><strong>YouTube Submissions &amp; Built-In Player</strong> - claim an available country, submit a YouTube song link, listen via embedded player or 1-click full YouTube playlist, and cast official 12–1 ballots.</li>
+                                    <li><strong>Host Controls &amp; Recovery Codes</strong> - approve/reject pending entries against trolls, set a custom Host Passcode (or auto-generated code) to recover management access across browsers, and run the final <em>ESC Voting</em> / <em>Final Voting</em> reveal from real votes.</li>
+                                </ul>
+                            </li>
+                            <li style="color:green;"><strong>&lt;NEW FEATURE (BETA)&gt; Public Browse List &amp; Spectator Mode:</strong>
+                                <ul>
+                                    <li><strong>Browse Public Contests</strong> - every public edition appears in the Browse lobby with search and status filters so anyone can jump in.</li>
+                                    <li><strong>Closed / Watch Only &amp; Unlisted Options</strong> - lock new entries anytime for private/curated editions while still letting spectators listen to songs and watch results live.</li>
+                                </ul>
+                            </li>
+                            <li style="color:blue;"><strong>&lt;UI &amp; NAVIGATION&gt; Entry Mode Picker &amp; Theme Polish:</strong>
+                                <ul>
+                                    <li><strong>Clean Landing Screen</strong> - choose right away between the <em>AI Simulator</em> and the separate <em>Community Fan Contest</em> page, with quick switching anytime.</li>
+                                    <li><strong>Dark &amp; Winter Theme Fixes</strong> - fixed panel backgrounds, table striping contrast, and text legibility across light, dark, and winter modes.</li>
+                                </ul>
+                            </li>
+                            <li style="color:red;"><strong>&lt;BUG FIXES&gt; Core Simulator Repairs:</strong>
+                                <ul>
+                                    <li><strong>11–26 Country Finals &amp; Tiebreakers</strong> - fixed missing Jury voting in 11–26 country Finals when <em>noJurySemi</em> was selected, and applied official <code>tiebreaker</code> rules consistently across qualifier reveals, live scoreboards, and leaderboard winner saving.</li>
+                                    <li><strong>Live Voting Race Conditions</strong> - fixed timer/animation overlaps when clicking <em>Skip to Televote</em> or <em>Reveal All</em> mid-animation, cleared leftover semi-final areas, and updated live televote status text.</li>
+                                    <li><strong>Result Sorting, Custom Entries &amp; Scenarios</strong> - preserved voting chart flag headers when sorting, fixed numeric placement &amp; country sorting with <code>#RO</code> badges, kept existing Custom Contestant edits when adding/importing new ones, and fixed empty autosave &amp; loaded roster restoration.</li>
+                                </ul>
+                            </li>
+                        </ul>
+                        <hr>
                         <h6>Version 1.4.0 (by u/alexsemilos) <span class="badge bg-warning text-dark">WINTER COMEBACK &amp; MAJOR OVERHAUL!</span></h6>
                         <ul>
                             <li style="color:green;"><strong>&lt;NEW FEATURE&gt; Cast Your Own Votes:</strong>
@@ -408,6 +434,30 @@
         document.getElementById('whatsNewModal')?.remove();
         document.body.insertAdjacentHTML('beforeend', whatsNewHTML);
         openDynamicModal('whatsNewModal');
+    });
+
+    // Landing mode chooser vs direct simulator entry
+    const initialHash = location.hash || '';
+    if (initialHash.startsWith('#contest=')) {
+        location.replace(`fan-contest.html${initialHash}`);
+        return;
+    }
+
+    function showLandingChooser(show) {
+        const chooser = document.getElementById('modeChooser');
+        document.body.classList.toggle('mode-choosing', show);
+        if (chooser) chooser.style.display = show ? '' : 'none';
+    }
+
+    const params = new URLSearchParams(location.search);
+    const openSimDirect = params.get('mode') === 'simulator' || initialHash.startsWith('#s=');
+    showLandingChooser(!openSimDirect);
+
+    document.getElementById('enterSimulatorBtn')?.addEventListener('click', () => {
+        showLandingChooser(false);
+    });
+    document.getElementById('showModeChooserBtn')?.addEventListener('click', () => {
+        showLandingChooser(true);
     });
 
     // Bootstrap app data

@@ -4,6 +4,7 @@
 
     let activeRevealToken = 0;
     let activeAutoPlayTimer = null;
+    const pendingBoardTimers = new Set();
 
     function stopAutoPlay() {
         if (activeAutoPlayTimer) {
@@ -12,9 +13,38 @@
         }
     }
 
+    function clearBoardTimers() {
+        pendingBoardTimers.forEach(id => clearTimeout(id));
+        pendingBoardTimers.clear();
+    }
+
+    function scheduleBoardTimer(fn, ms) {
+        const token = activeRevealToken;
+        const id = setTimeout(() => {
+            pendingBoardTimers.delete(id);
+            if (token !== activeRevealToken) return;
+            fn();
+        }, ms);
+        pendingBoardTimers.add(id);
+        return id;
+    }
+
     function cancelActiveAnimations() {
         activeRevealToken++;
         stopAutoPlay();
+        clearBoardTimers();
+    }
+
+    function compareLiveEntries(aCountry, bCountry, scoreBoard, results, isVotingComplete) {
+        const sa = scoreBoard[aCountry] || { juryPoints: 0, telePoints: 0, totalPoints: 0 };
+        const sb = scoreBoard[bCountry] || { juryPoints: 0, telePoints: 0, totalPoints: 0 };
+        if (sb.totalPoints !== sa.totalPoints) return sb.totalPoints - sa.totalPoints;
+        if (isVotingComplete && results[aCountry] && results[bCountry]) {
+            return ESC.voting.tiebreaker(results[aCountry], results[bCountry]);
+        }
+        if (sb.telePoints !== sa.telePoints) return sb.telePoints - sa.telePoints;
+        if (sb.juryPoints !== sa.juryPoints) return sb.juryPoints - sa.juryPoints;
+        return (aCountry || '').localeCompare(bCountry || '');
     }
 
     function buildAutoPlayBar({ onStep, onSkipToTele, onRevealAll, canContinue }) {
@@ -223,17 +253,13 @@
         const revealAllBtn = document.getElementById('revealAllSemiBtn');
         const revealTime = parseInt(document.getElementById('revealTime')?.value, 10) || 10;
 
-        const allCountries = Array.from(semiFinalTable.rows).map(row => {
-            const country = row.dataset.country;
-            const r = semiObj.results[country];
-            const points = state.selectedVotingSystem === 'current'
-                ? (r.juryTotal + r.teleTotal)
-                : r.teleTotal;
-            return { element: row, country, points };
-        });
-
+        const qualifierSet = new Set(
+            ESC.voting.getQualifiers(semiObj.results, 10).map(q => q.name)
+        );
         const topTen = utils.shuffleArray(
-            allCountries.sort((a, b) => b.points - a.points).slice(0, Math.min(10, allCountries.length))
+            Array.from(semiFinalTable.rows)
+                .map(row => ({ element: row, country: row.dataset.country }))
+                .filter(entry => qualifierSet.has(entry.country))
         );
 
         let skipCurrentWait = false;
@@ -413,6 +439,7 @@
         }
 
         cancelActiveAnimations();
+        document.getElementById('simulationArea')?.remove();
         const dynamicVotingArea = document.getElementById('dynamicVotingArea');
         if (!dynamicVotingArea) return;
 
@@ -455,6 +482,7 @@
         let isTelevotingStarted = false;
         let currentTeleVoteIndex = 0;
         let isAnimating = false;
+        let isVotingComplete = false;
         const votedCountries = new Set();
 
         const scoreBoard = {};
@@ -491,12 +519,9 @@
             const topPositions = new Map(topRows.map((row, index) => [row.dataset.country, index]));
             const bottomPositions = new Map(bottomRows.map((row, index) => [row.dataset.country, index]));
 
-            allRows.sort((a, b) => {
-                const aTotal = scoreBoard[a.dataset.country]?.totalPoints || 0;
-                const bTotal = scoreBoard[b.dataset.country]?.totalPoints || 0;
-                if (aTotal !== bTotal) return bTotal - aTotal;
-                return (a.dataset.country || '').localeCompare(b.dataset.country || '');
-            });
+            allRows.sort((a, b) => compareLiveEntries(
+                a.dataset.country, b.dataset.country, scoreBoard, results, isVotingComplete
+            ));
 
             allRows.forEach((row, newIndex) => {
                 row.querySelector('.rank').textContent = newIndex + 1;
@@ -506,8 +531,8 @@
             const newBottomRows = allRows.slice(midPoint);
 
             if (immediate) {
-                newTopRows.forEach(r => { r.style.transform = 'none'; topTableBody.appendChild(r); });
-                newBottomRows.forEach(r => { r.style.transform = 'none'; bottomTableBody.appendChild(r); });
+                newTopRows.forEach(r => { r.style.transform = 'none'; r.classList.remove('moving-up', 'moving-down'); topTableBody.appendChild(r); });
+                newBottomRows.forEach(r => { r.style.transform = 'none'; r.classList.remove('moving-up', 'moving-down'); bottomTableBody.appendChild(r); });
                 if (callback) callback();
                 return;
             }
@@ -518,13 +543,13 @@
                     if (oldIndex !== undefined && newIndex !== oldIndex) {
                         const direction = newIndex > oldIndex ? 'moving-down' : 'moving-up';
                         row.classList.add(direction);
-                        setTimeout(() => row.classList.remove(direction), 1000);
+                        scheduleBoardTimer(() => row.classList.remove(direction), 1000);
                         const distance = (newIndex - oldIndex) * row.offsetHeight;
                         row.style.transform = `translateY(${distance}px)`;
                     }
                 });
 
-                setTimeout(() => {
+                scheduleBoardTimer(() => {
                     rows.forEach(row => {
                         row.style.transform = 'none';
                         tableBody.appendChild(row);
@@ -535,7 +560,7 @@
             animateRows(newTopRows, topTableBody, topPositions);
             animateRows(newBottomRows, bottomTableBody, bottomPositions);
 
-            setTimeout(() => {
+            scheduleBoardTimer(() => {
                 if (callback) callback();
             }, 520);
         }
@@ -585,6 +610,9 @@
                 scoreBoard[country].telePoints = telePoints;
                 scoreBoard[country].totalPoints = scoreBoard[country].juryPoints + telePoints;
                 row.classList.add('televoted');
+                if (currentTeleVoteIndex >= sortedByJuryPoints.length - 1) {
+                    isVotingComplete = true;
+                }
 
                 updateTable(() => {
                     currentTeleVoteIndex++;
@@ -700,11 +728,15 @@
             canContinue: () => currentTeleVoteIndex < sortedByJuryPoints.length,
             onStep: revealNextVote,
             onSkipToTele: () => {
+                activeRevealToken++;
+                clearBoardTimers();
                 applyRemainingJuryImmediate();
                 votingHeader.textContent = `Televoting Ready (0/${sortedByJuryPoints.length})`;
                 updateTable(null, true);
             },
             onRevealAll: () => {
+                activeRevealToken++;
+                clearBoardTimers();
                 applyRemainingJuryImmediate();
                 while (currentTeleVoteIndex < sortedByJuryPoints.length) {
                     const c = sortedByJuryPoints[currentTeleVoteIndex];
@@ -713,6 +745,7 @@
                     utils.findRowByCountry(boardWrapper, c)?.classList.add('televoted');
                     currentTeleVoteIndex++;
                 }
+                isVotingComplete = true;
                 updateTable(finishVotingUI, true);
             }
         });
@@ -730,6 +763,7 @@
         }
 
         cancelActiveAnimations();
+        document.getElementById('simulationArea')?.remove();
         const dynamicVotingArea = document.getElementById('dynamicVotingArea');
         if (!dynamicVotingArea) return;
 
@@ -791,6 +825,7 @@
         let teleRows = [];
         let currentTeleIndex = 0;
         let isAnimating = false;
+        let isVotingComplete = false;
 
         const nextJuryBtn = document.getElementById('nextJuryButton');
         const revealTeleBtn = document.getElementById('revealTelevotingButton');
@@ -811,12 +846,9 @@
             const rows = Array.from(tbody.querySelectorAll('tr'));
             const currentPositions = new Map(rows.map((row, index) => [row.dataset.country, index]));
 
-            rows.sort((a, b) => {
-                const aTotal = escScoreBoard[a.dataset.country]?.totalPoints || 0;
-                const bTotal = escScoreBoard[b.dataset.country]?.totalPoints || 0;
-                if (aTotal !== bTotal) return bTotal - aTotal;
-                return (a.dataset.country || '').localeCompare(b.dataset.country || '');
-            });
+            rows.sort((a, b) => compareLiveEntries(
+                a.dataset.country, b.dataset.country, escScoreBoard, results, isVotingComplete
+            ));
 
             rows.forEach((row, newIndex) => {
                 const oldIndex = currentPositions.get(row.dataset.country);
@@ -825,7 +857,7 @@
                 if (!immediate && oldIndex !== undefined && newIndex !== oldIndex) {
                     const direction = newIndex > oldIndex ? 'moving-down' : 'moving-up';
                     row.classList.add(direction);
-                    setTimeout(() => row.classList.remove(direction), 2500);
+                    scheduleBoardTimer(() => row.classList.remove(direction), 2500);
                     const distance = (newIndex - oldIndex) * row.offsetHeight;
                     row.style.transform = `translateY(${distance}px)`;
                 }
@@ -834,13 +866,14 @@
             if (immediate) {
                 rows.forEach(row => {
                     row.style.transform = 'none';
+                    row.classList.remove('moving-up', 'moving-down');
                     tbody.appendChild(row);
                 });
                 if (callback) callback();
                 return;
             }
 
-            setTimeout(() => {
+            scheduleBoardTimer(() => {
                 rows.forEach(row => {
                     row.style.transform = 'none';
                     tbody.appendChild(row);
@@ -886,6 +919,8 @@
                 return (b.dataset.country || '').localeCompare(a.dataset.country || '');
             });
             currentTeleIndex = 0;
+            const dbg = document.getElementById('debugInfo');
+            if (dbg) dbg.textContent = `Jury complete — Televoting phase (0/${teleRows.length})`;
         }
 
         function revealNextJury() {
@@ -937,6 +972,8 @@
             const telePoints = results[country].teleTotal;
             escScoreBoard[country].telePoints = telePoints;
             escScoreBoard[country].totalPoints = escScoreBoard[country].juryPoints + telePoints;
+            const dbg = document.getElementById('debugInfo');
+            if (dbg) dbg.textContent = `Televote Reveal: ${country} (${currentTeleIndex + 1}/${teleRows.length})`;
 
             row.classList.add('current-televote');
             await utils.delay(900);
@@ -951,12 +988,16 @@
             if (token !== activeRevealToken) return;
 
             row.classList.remove('highlight');
+            if (currentTeleIndex >= teleRows.length - 1) {
+                isVotingComplete = true;
+            }
             updateTable(() => {
                 currentTeleIndex++;
                 isAnimating = false;
                 revealTeleBtn.disabled = false;
                 if (currentTeleIndex >= teleRows.length) {
                     revealTeleBtn.style.display = 'none';
+                    if (dbg) dbg.textContent = 'Voting Complete';
                     controls.stop();
                 }
             });
@@ -973,17 +1014,24 @@
                 }
             },
             onSkipToTele: () => {
+                activeRevealToken++;
+                clearBoardTimers();
+                tbody.querySelectorAll('tr').forEach(r => r.classList.remove('current-televote', 'highlight'));
                 while (currentJuryIndex < juryVotingOrder.length) {
                     applyVoterColumn(juryVotingOrder[currentJuryIndex]);
                     currentJuryIndex++;
                 }
                 isAnimating = false;
+                nextJuryBtn.disabled = false;
                 updateTable(() => {
                     prepareTeleMode();
                     document.getElementById('debugInfo').textContent = 'All jury votes revealed — ready for Televoting';
                 }, true);
             },
             onRevealAll: () => {
+                activeRevealToken++;
+                clearBoardTimers();
+                tbody.querySelectorAll('tr').forEach(r => r.classList.remove('current-televote', 'highlight'));
                 while (currentJuryIndex < juryVotingOrder.length) {
                     applyVoterColumn(juryVotingOrder[currentJuryIndex]);
                     currentJuryIndex++;
@@ -1001,6 +1049,8 @@
                     currentTeleIndex++;
                 }
                 isAnimating = false;
+                isVotingComplete = true;
+                revealTeleBtn.disabled = false;
                 revealTeleBtn.style.display = 'none';
                 document.getElementById('debugInfo').textContent = 'Voting Complete';
                 updateTable(null, true);

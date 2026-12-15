@@ -1,5 +1,6 @@
 (() => {
     const ESC = window.ESC = window.ESC || {};
+    ESC.API_BASE_URL = 'https://eurovision-leaderboard.tvgunwo69.workers.dev';
 
     const state = ESC.state = {
         currentContestants: [],
@@ -183,6 +184,17 @@
 
             state.genres.forEach(genre => { state.genreLikeability[genre] = 3; });
             state.scenographies.forEach(sceno => { state.scenographyLikeability[sceno] = 3; });
+
+            state.baseCountrySet = new Set([
+                ...state.currentContestants,
+                ...state.oldContestants,
+                ...state.restEuropeContestants,
+                ...state.northAmericaContestants,
+                ...state.southAmericaContestants,
+                ...state.africaContestants,
+                ...state.asiaContestants,
+                ...state.oceaniaContestants
+            ]);
 
             state.contestantLists = {
                 currentContestants: state.currentContestants,

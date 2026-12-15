@@ -244,7 +244,7 @@
         return 0;
     }
 
-    function generateVotingResults(countries, votingCountries = null, genreBonuses = {}) {
+    function generateVotingResults(countries, votingCountries = null, genreBonuses = {}, options = {}) {
         const results = {};
         const baseVoters = votingCountries ? [...votingCountries] : [...countries];
 
@@ -339,7 +339,8 @@
 
         const points = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1];
         const votingOrder = utils.shuffleArray(baseVoters.map(c => c.name));
-        const hasJury = state.selectedVotingSystem === 'current' || Boolean(votingCountries);
+        const isSemiFinal = Boolean(options && options.isSemiFinal);
+        const hasJury = state.selectedVotingSystem === 'current' || !isSemiFinal;
 
         votingOrder.forEach(voter => {
             const voterMeta = voterMap[voter];
@@ -457,8 +458,8 @@
         const semiFinal1Countries = shuffledCountries.slice(0, splitIdx);
         const semiFinal2Countries = shuffledCountries.slice(splitIdx);
 
-        const semiFinal1 = generateVotingResults(semiFinal1Countries, null, genreBonuses);
-        const semiFinal2 = generateVotingResults(semiFinal2Countries, null, genreBonuses);
+        const semiFinal1 = generateVotingResults(semiFinal1Countries, null, genreBonuses, { isSemiFinal: true });
+        const semiFinal2 = generateVotingResults(semiFinal2Countries, null, genreBonuses, { isSemiFinal: true });
 
         const qualifiersPerSemi = 10;
         const semiFinal1Qualifiers = getQualifiers(semiFinal1.results, qualifiersPerSemi);
@@ -466,9 +467,105 @@
 
         const finalCountries = [...autoQualifiers, ...semiFinal1Qualifiers, ...semiFinal2Qualifiers];
         const allVotingCountries = [...countries];
-        const finalResults = generateVotingResults(finalCountries, allVotingCountries, genreBonuses);
+        const finalResults = generateVotingResults(finalCountries, allVotingCountries, genreBonuses, { isSemiFinal: false });
 
         return { semiFinal1, semiFinal2, finalResults };
+    }
+
+    function computeManualContestResults(entries, votingMode = 'both') {
+        const results = {};
+        const points = [12, 10, 8, 7, 6, 5, 4, 3, 2, 1];
+        const validSet = new Set(entries.map(e => e.country));
+
+        entries.forEach(entry => {
+            results[entry.country] = {
+                name: entry.country,
+                juryTotal: 0,
+                teleTotal: 0,
+                juryVotesGiven: {},
+                teleVotesGiven: {},
+                juryVotesReceived: {},
+                teleVotesReceived: {},
+                juryOdds: 100,
+                teleOdds: 100,
+                baseJuryOdds: 100,
+                baseTeleOdds: 100,
+                runningOrder: null,
+                juryPlacement: 0,
+                telePlacement: 0,
+                isAQ: false,
+                isCompeting: true,
+                genre: entry.genre || 'Pop',
+                scenography: entry.submitter ? `by ${entry.submitter}` : 'Fan Entry',
+                songTitle: entry.songTitle || '',
+                artistName: entry.artist || '',
+                language: ''
+            };
+        });
+
+        const votingOrder = utils.shuffleArray(entries.map(e => e.country));
+        const hasJury = votingMode === 'both' || votingMode === 'jury';
+        const hasTele = votingMode === 'both' || votingMode === 'tele';
+
+        entries.forEach(voterEntry => {
+            const voter = voterEntry.country;
+            if (!voterEntry.hasVoted) return;
+
+            if (hasJury && Array.isArray(voterEntry.jury)) {
+                const seen = new Set();
+                let slotIdx = 0;
+                for (const target of voterEntry.jury) {
+                    if (slotIdx >= points.length) break;
+                    if (!target || target === voter || !validSet.has(target) || seen.has(target)) continue;
+                    seen.add(target);
+                    const pts = points[slotIdx++];
+                    results[voter].juryVotesGiven[target] = pts;
+                    results[target].juryVotesReceived[voter] = pts;
+                    results[target].juryTotal += pts;
+                }
+            }
+
+            if (hasTele && Array.isArray(voterEntry.tele)) {
+                const seen = new Set();
+                let slotIdx = 0;
+                for (const target of voterEntry.tele) {
+                    if (slotIdx >= points.length) break;
+                    if (!target || target === voter || !validSet.has(target) || seen.has(target)) continue;
+                    seen.add(target);
+                    const pts = points[slotIdx++];
+                    results[voter].teleVotesGiven[target] = pts;
+                    results[target].teleVotesReceived[voter] = pts;
+                    results[target].teleTotal += pts;
+                }
+            }
+        });
+
+        const competing = entries.map(e => e.country);
+        if (hasTele) {
+            const sortedTele = [...competing].sort((a, b) => {
+                if (results[b].teleTotal !== results[a].teleTotal) {
+                    return results[b].teleTotal - results[a].teleTotal;
+                }
+                return tiebreaker(results[a], results[b]);
+            });
+            sortedTele.forEach((country, idx) => {
+                results[country].telePlacement = idx + 1;
+            });
+        }
+
+        if (hasJury) {
+            const sortedJury = [...competing].sort((a, b) => {
+                if (results[b].juryTotal !== results[a].juryTotal) {
+                    return results[b].juryTotal - results[a].juryTotal;
+                }
+                return tiebreaker(results[a], results[b]);
+            });
+            sortedJury.forEach((country, idx) => {
+                results[country].juryPlacement = idx + 1;
+            });
+        }
+
+        return { results, votingOrder };
     }
 
     ESC.voting = {
@@ -476,6 +573,7 @@
         generateVotingResults,
         runContest,
         getQualifiers,
-        tiebreaker
+        tiebreaker,
+        computeManualContestResults
     };
 })();

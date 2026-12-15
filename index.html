@@ -59,15 +59,64 @@
     </div>
 
     <div class="eurovision-simulator container-fluid">
-        <h1 class="text-center mb-4">YOUR VERY OWN EUROVISION SIMULATOR</h1>
+        <h1 class="text-center mb-3">YOUR VERY OWN EUROVISION SIMULATOR</h1>
 
-        <div class="row mb-4">
+        <!-- Entry Mode Picker (shown on initial load when no direct hash or ?mode=simulator) -->
+        <div id="modeChooser" class="row justify-content-center align-items-center mode-chooser-screen" style="display: none;">
+            <div class="col-xl-9 col-lg-10">
+                <div class="card settings-card mode-chooser-card">
+                    <div class="card-body p-4 p-md-5">
+                        <div class="text-center mb-4">
+                            <h2 class="mb-1">Choose How You Want to Play</h2>
+                            <p class="text-muted mb-0">Pick a mode below — each opens its own dedicated workspace.</p>
+                        </div>
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <div class="mode-option-card h-100 p-4 d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="mode-option-icon mb-2">🎛️</div>
+                                        <h3 class="fw-bold mb-2">Eurovision AI Simulator</h3>
+                                        <p class="text-muted small mb-3">
+                                            Pick 11–50 countries (or custom entries), customize Jury &amp; Televote odds, genres, running order, cast your own ballot, and run Semi-Finals + Grand Final reveals.
+                                        </p>
+                                    </div>
+                                    <button id="enterSimulatorBtn" type="button" class="btn btn-primary w-100">
+                                        <i class="bi bi-play-circle-fill me-1"></i>Enter AI Simulator
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mode-option-card mode-option-card--beta h-100 p-4 d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="d-flex align-items-center gap-2 mb-2">
+                                            <span class="mode-option-icon">🎤</span>
+                                            <span class="badge bg-warning text-dark">BETA</span>
+                                        </div>
+                                        <h3 class="fw-bold mb-2">Community Fan Contest</h3>
+                                        <p class="text-muted small mb-3">
+                                            Opens a separate full page to browse public editions, submit real YouTube songs, vote with others, watch closed editions as a spectator, or host your own edition.
+                                        </p>
+                                    </div>
+                                    <a href="fan-contest.html" class="btn btn-danger w-100">
+                                        <i class="bi bi-vinyl-fill me-1"></i>Open Fan Contest Page
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4" id="menuCardRow">
             <div class="col-12">
                 <div class="card menu-card">
                     <div class="card-body">
 
                         <!-- Top utilities row: help / theme -->
                         <div class="menu-utilities">
+                            <button id="showModeChooserBtn" class="btn btn-outline-primary btn-sm" title="Back to mode selection"><i class="bi bi-house-door"></i>Home</button>
+                            <a href="fan-contest.html" class="btn btn-outline-danger btn-sm" title="Open the separate Fan Contest page (Beta)"><i class="bi bi-vinyl-fill"></i>Fan Contest <span class="badge bg-warning text-dark ms-1">BETA</span></a>
                             <button id="instructionsButton" class="btn btn-outline-info btn-sm" title="How does this simulator work?"><i class="bi bi-question-circle"></i>Help</button>
                             <button id="whatsNewButton" class="btn btn-outline-warning btn-sm" title="See what's new in the latest version"><i class="bi bi-megaphone-fill"></i>What's new</button>
                             <button id="toggleDarkMode" class="btn btn-outline-secondary btn-sm" title="Toggle light/dark theme"><i class="bi bi-moon-stars-fill"></i>Dark mode</button>
@@ -146,7 +195,7 @@
             </div>
         </div>
 
-        <div class="row">
+        <div class="row" id="settingsRow">
             <div class="col-md-12">
                 <div class="card settings-card">
                     <div class="card-body">
@@ -425,7 +474,7 @@
                                             <label for="maxOddsDifference" class="form-label">Max Jury-Tele Odds Difference:</label>
                                             <input type="number" id="maxOddsDifference" class="form-control" value="75" min="0" max="499">
                                         </div>
-                                        <div class="row">
+                                        <div class="row" id="settingsRow">
                                             <div class="col-6">
                                                 <label for="minOdds" class="form-label">Min Odds:</label>
                                                 <input type="number" id="minOdds" class="form-control" value="1" min="1" max="500">
@@ -669,7 +718,7 @@
         </template>
 
         <footer class="text-center mt-4 pb-3 app-footer">
-            Eurovision Simulator &mdash; v1.4.0
+            Eurovision Simulator &mdash; v1.5.0
         </footer>
     </div>
 </body>

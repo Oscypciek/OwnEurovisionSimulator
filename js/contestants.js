@@ -445,9 +445,62 @@
         return result;
     }
 
+    function snapshotTableInputs(containerId) {
+        const snapshot = new Map();
+        const container = document.getElementById(containerId);
+        if (!container) return snapshot;
+        container.querySelectorAll('.country-checkbox').forEach(cb => {
+            const td = cb.closest('td');
+            if (!td) return;
+            snapshot.set(cb.value, {
+                checked: cb.checked,
+                isAQ: Boolean(td.querySelector('.aq-checkbox')?.checked),
+                juryOdds: td.querySelector('.jury-odds-input')?.value ?? '100',
+                teleOdds: td.querySelector('.tele-odds-input')?.value ?? '100',
+                genre: td.querySelector('.genre-select')?.value ?? '',
+                scenography: td.querySelector('.scenography-select')?.value ?? '',
+                songTitle: td.querySelector('.song-title-input')?.value ?? '',
+                artistName: td.querySelector('.artist-name-input')?.value ?? '',
+                language: td.querySelector('.language-select')?.value ?? ''
+            });
+        });
+        return snapshot;
+    }
+
+    function restoreTableInputs(containerId, snapshot) {
+        if (!snapshot || snapshot.size === 0) return;
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        container.querySelectorAll('.country-checkbox').forEach(cb => {
+            const saved = snapshot.get(cb.value);
+            if (!saved) return;
+            cb.checked = saved.checked;
+            const td = cb.closest('td');
+            if (!td) return;
+            const aqCb = td.querySelector('.aq-checkbox');
+            if (aqCb) aqCb.checked = saved.isAQ;
+            const juryIn = td.querySelector('.jury-odds-input');
+            if (juryIn) juryIn.value = saved.juryOdds;
+            const teleIn = td.querySelector('.tele-odds-input');
+            if (teleIn) teleIn.value = saved.teleOdds;
+            const genreSel = td.querySelector('.genre-select');
+            if (genreSel && saved.genre) genreSel.value = saved.genre;
+            const scenoSel = td.querySelector('.scenography-select');
+            if (scenoSel && saved.scenography) scenoSel.value = saved.scenography;
+            const songIn = td.querySelector('.song-title-input');
+            if (songIn) songIn.value = saved.songTitle;
+            const artistIn = td.querySelector('.artist-name-input');
+            if (artistIn) artistIn.value = saved.artistName;
+            const langSel = td.querySelector('.language-select');
+            if (langSel) langSel.value = saved.language;
+        });
+    }
+
     function rebuildCustomTable() {
+        const snapshot = snapshotTableInputs('customContestants');
         state.contestantLists.customContestants = state.customContestants;
         createCountryTable('customContestants', state.customContestants);
+        restoreTableInputs('customContestants', snapshot);
         applyCountryFilter();
         updateAQCheckboxStatus();
     }
@@ -583,13 +636,25 @@
             }
 
             const rawCode = utils.sanitizeCssIdent((codeEl?.value || '').trim().toLowerCase());
-            const conCode = rawCode || makeId(4);
+            let conCode = rawCode || makeId(4);
             const rawFlag = (flagEl?.value || '').trim();
             const safeFlag = utils.sanitizeImageUrl(rawFlag);
 
             if (rawFlag && !safeFlag) {
                 alert('Flag URL must start with https://, http://, or data:image/ and contain no quotes or parentheses.');
                 return;
+            }
+
+            if (safeFlag) {
+                const builtInCodes = new Set(Object.values(state.countryCodeMapData || {}));
+                const usedCustomCodes = new Set(
+                    Object.entries(state.customcountryCodeMap || {})
+                        .filter(([n]) => Boolean(state.customFlagMap[n]))
+                        .map(([, c]) => c)
+                );
+                if (builtInCodes.has(conCode) || usedCustomCodes.has(conCode)) {
+                    conCode = `custom-${conCode}-${makeId(4)}`;
+                }
             }
 
             state.customContestants.push(conName);
