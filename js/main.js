@@ -406,6 +406,30 @@
         openDynamicModal('whatsNewModal');
     });
 
+    // Landing mode chooser vs direct simulator entry
+    const initialHash = location.hash || '';
+    if (initialHash.startsWith('#contest=')) {
+        location.replace(`fan-contest.html${initialHash}`);
+        return;
+    }
+
+    function showLandingChooser(show) {
+        const chooser = document.getElementById('modeChooser');
+        document.body.classList.toggle('mode-choosing', show);
+        if (chooser) chooser.style.display = show ? '' : 'none';
+    }
+
+    const params = new URLSearchParams(location.search);
+    const openSimDirect = params.get('mode') === 'simulator' || initialHash.startsWith('#s=');
+    showLandingChooser(!openSimDirect);
+
+    document.getElementById('enterSimulatorBtn')?.addEventListener('click', () => {
+        showLandingChooser(false);
+    });
+    document.getElementById('showModeChooserBtn')?.addEventListener('click', () => {
+        showLandingChooser(true);
+    });
+
     // Bootstrap app data
     ESC.loadData();
 })();

@@ -1251,25 +1251,16 @@ body.dark-mode .fan-contest-card .btn-outline-dark:hover {
     background-color: #e9ecef;
 }
 
-.mode-switcher-bar {
-    display: flex;
-    justify-content: center;
-    gap: 10px;
-    flex-wrap: wrap;
+.mode-chooser-screen {
+    min-height: 70vh;
 }
 
 body.mode-choosing #menuCardRow,
 body.mode-choosing #settingsRow,
-body.mode-choosing #fanContestRow,
 body.mode-choosing #leaderboardRow,
 body.mode-choosing #results,
 body.mode-choosing #chartContainer,
 body.mode-choosing #dynamicVotingArea {
-    display: none !important;
-}
-
-body.mode-fan-contest #settingsRow,
-body.mode-fan-contest .sim-only {
     display: none !important;
 }
 

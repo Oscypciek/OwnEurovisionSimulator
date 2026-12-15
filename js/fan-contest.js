@@ -9,7 +9,6 @@
     let draftBallot = { jury: Array(10).fill(''), tele: Array(10).fill('') };
     let draftContestCode = '';
     let browseContestsCache = [];
-    let appMode = 'choosing';
 
     function getApiBase() {
         return String(ESC.API_BASE_URL || '').trim().replace(/\/+$/, '');
@@ -466,24 +465,45 @@
         });
     }
 
+    function clearLiveResultsAreas() {
+        ESC.dynamicVoting?.cancelActiveAnimations?.();
+        const dyn = document.getElementById('dynamicVotingArea');
+        if (dyn) dyn.innerHTML = '';
+        const res = document.getElementById('results');
+        if (res) res.innerHTML = '';
+        const chart = document.getElementById('chartContainer');
+        if (chart) {
+            chart.innerHTML = '';
+            chart.style.display = 'none';
+        }
+    }
+
     function applyFinishedResultsToSimulator(data) {
-        if (data.status !== 'finished' || !data.results || !data.results.results) return;
+        const liveBar = document.getElementById('fcLiveShowBar');
+        const finBtn = document.getElementById('finaleButton');
+        const dynBtn = document.getElementById('dynamicVotingButton');
+        const escBtn = document.getElementById('dynamicESCVotingButton');
+
+        if (data.status !== 'finished' || !data.results || !data.results.results) {
+            if (liveBar) liveBar.style.display = 'none';
+            if (finBtn) finBtn.disabled = true;
+            if (dynBtn) dynBtn.disabled = true;
+            if (escBtn) escBtn.disabled = true;
+            state.finalResults = null;
+            ESC.results.refreshExportButtons();
+            clearLiveResultsAreas();
+            return;
+        }
 
         state.semiFinal1Results = null;
         state.semiFinal2Results = null;
         state.finalResults = data.results;
         state.selectedVotingSystem = data.votingMode === 'tele' ? 'noJurySemi' : 'current';
 
-        const finBtn = document.getElementById('finaleButton');
-        const dynBtn = document.getElementById('dynamicVotingButton');
-        const escBtn = document.getElementById('dynamicESCVotingButton');
-        const sf1Btn = document.getElementById('semiFinal1Button');
-        const sf2Btn = document.getElementById('semiFinal2Button');
+        if (liveBar) liveBar.style.display = 'block';
         if (finBtn) finBtn.disabled = false;
         if (dynBtn) dynBtn.disabled = false;
         if (escBtn) escBtn.disabled = false;
-        if (sf1Btn) sf1Btn.disabled = true;
-        if (sf2Btn) sf2Btn.disabled = true;
         ESC.results.refreshExportButtons();
         ESC.results.displayFinalResults(data.results);
     }
@@ -710,89 +730,37 @@
         }
     }
 
-    function setAppMode(mode, scroll = false) {
-        appMode = mode;
-        document.body.classList.remove('mode-choosing', 'mode-simulator', 'mode-fan-contest');
-
-        const chooser = document.getElementById('modeChooser');
-        const simTab = document.getElementById('modeSimulatorTab');
-        const fcTab = document.getElementById('modeFanContestTab');
-        const fcRow = document.getElementById('fanContestRow');
-
-        if (mode === 'choosing') {
-            stopYoutubePlayer();
-            document.body.classList.add('mode-choosing');
-            if (chooser) chooser.style.display = '';
-            if (fcRow) fcRow.style.display = 'none';
-            if (simTab) simTab.className = 'btn btn-outline-primary btn-sm';
-            if (fcTab) fcTab.className = 'btn btn-outline-danger btn-sm';
-            return;
-        }
-
-        if (chooser) chooser.style.display = 'none';
-
-        if (mode === 'fan-contest') {
-            document.body.classList.add('mode-fan-contest');
-            if (fcRow) fcRow.style.display = '';
-            if (simTab) simTab.className = 'btn btn-outline-primary btn-sm';
-            if (fcTab) fcTab.className = 'btn btn-danger btn-sm';
-            renderRecentContests();
-            if (!activeContest) {
-                loadBrowseContests();
-            }
-            if (scroll && fcRow) fcRow.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else {
-            stopYoutubePlayer();
-            document.body.classList.add('mode-simulator');
-            if (fcRow) fcRow.style.display = 'none';
-            if (simTab) simTab.className = 'btn btn-primary btn-sm';
-            if (fcTab) fcTab.className = 'btn btn-outline-danger btn-sm';
-            if (location.hash.startsWith('#contest=')) {
-                history.replaceState(null, '', location.pathname + location.search);
-            }
-        }
-    }
-
     async function openContest(rawCode) {
         const code = String(rawCode || '').trim().toUpperCase();
         if (!code) return;
         try {
-            if (appMode !== 'fan-contest') {
-                setAppMode('fan-contest', false);
-            }
             const data = await apiFetch(`/fan-contests/${encodeURIComponent(code)}`, {}, code);
             saveRecentContest(data.code, data.title);
-            if (!location.hash.startsWith('#s=')) {
-                history.replaceState(null, '', `#contest=${data.code}`);
-            }
+            history.replaceState(null, '', `#contest=${data.code}`);
             renderContest(data);
         } catch (err) {
             alert(`Could not open contest "${code}": ${err.message}`);
         }
     }
 
-    function showFanContestSection(scroll = true) {
-        setAppMode('fan-contest', scroll);
-    }
-
     function bindEvents() {
-        document.getElementById('enterSimulatorBtn')?.addEventListener('click', () => setAppMode('simulator'));
-        document.getElementById('enterFanContestBtn')?.addEventListener('click', () => setAppMode('fan-contest', true));
-        document.getElementById('modeSimulatorTab')?.addEventListener('click', () => setAppMode('simulator'));
-        document.getElementById('modeFanContestTab')?.addEventListener('click', () => setAppMode('fan-contest', true));
-
         document.getElementById('fcBrowseSearch')?.addEventListener('input', renderBrowseList);
         document.getElementById('fcBrowseFilter')?.addEventListener('change', renderBrowseList);
         document.getElementById('fcBrowseRefreshBtn')?.addEventListener('click', loadBrowseContests);
 
-        document.getElementById('closeFanContestBtn')?.addEventListener('click', () => {
-            setAppMode('simulator');
+        document.getElementById('finaleButton')?.addEventListener('click', () => {
+            if (state.finalResults && state.finalResults.results) {
+                ESC.results.displayFinalResults(state.finalResults);
+            }
         });
 
         document.getElementById('fcBackToLobbyBtn')?.addEventListener('click', () => {
             stopYoutubePlayer();
+            clearLiveResultsAreas();
             activeContest = null;
             draftContestCode = '';
+            const liveBar = document.getElementById('fcLiveShowBar');
+            if (liveBar) liveBar.style.display = 'none';
             document.getElementById('fcActiveView').style.display = 'none';
             document.getElementById('fcLobbyView').style.display = 'block';
             if (location.hash.startsWith('#contest=')) {
@@ -1038,7 +1006,7 @@
                     body: JSON.stringify({ action: 'publish_results', results: computed })
                 }, activeContest.code);
                 await openContest(activeContest.code);
-                alert('Results published! You can now watch ESC Voting or Final Voting live from the top menu.');
+                alert('Results published! Use the Results & Live Scoreboard Show bar above to watch ESC Voting or Final Voting.');
             } catch (err) {
                 alert(`Could not publish results: ${err.message}`);
             }
@@ -1046,30 +1014,21 @@
     }
 
     bindEvents();
-
-    const initialHash = location.hash || '';
-    if (initialHash.startsWith('#contest=')) {
-        setAppMode('fan-contest', false);
-    } else if (initialHash.startsWith('#s=')) {
-        setAppMode('simulator', false);
-    } else {
-        setAppMode('choosing', false);
-    }
+    renderRecentContests();
+    loadBrowseContests();
+    ESC.loadData();
 
     ESC.ready.then(ok => {
         if (!ok) return;
         const hash = location.hash || '';
         const match = hash.match(/^#contest=([A-Za-z0-9]{4,12})$/);
         if (match) {
-            showFanContestSection(true);
             openContest(match[1]);
         }
     });
 
     ESC.fanContest = {
         openContest,
-        showFanContestSection,
-        setAppMode,
         loadBrowseContests
     };
 })();
