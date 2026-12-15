@@ -8,6 +8,8 @@
     let activeContest = null;
     let draftBallot = { jury: Array(10).fill(''), tele: Array(10).fill('') };
     let draftContestCode = '';
+    let browseContestsCache = [];
+    let appMode = 'choosing';
 
     function getApiBase() {
         return String(ESC.API_BASE_URL || '').trim().replace(/\/+$/, '');
@@ -277,10 +279,18 @@
         const openSubBtn = document.getElementById('fcOpenSubmissionsBtn');
         const openVoteBtn = document.getElementById('fcOpenVotingBtn');
         const finishBtn = document.getElementById('fcFinishContestBtn');
+        const togglePubBtn = document.getElementById('fcTogglePublicBtn');
+        const toggleClosedBtn = document.getElementById('fcToggleClosedBtn');
 
         if (openSubBtn) openSubBtn.style.display = data.status === 'voting' ? '' : 'none';
         if (openVoteBtn) openVoteBtn.style.display = data.status === 'submissions' ? '' : 'none';
         if (finishBtn) finishBtn.style.display = data.status === 'voting' ? '' : 'none';
+        if (togglePubBtn) {
+            togglePubBtn.textContent = data.isPublic ? 'Hide from Browse (Unlisted)' : 'Show in Browse (Public)';
+        }
+        if (toggleClosedBtn) {
+            toggleClosedBtn.textContent = data.isClosed ? 'Reopen to New Entries' : 'Close to New Entries (Watch Only)';
+        }
 
         const pendingWrap = document.getElementById('fcPendingWrap');
         const pendingList = document.getElementById('fcPendingList');
@@ -498,9 +508,24 @@
         statusBadge.className = `badge ${cls}`;
         statusBadge.textContent = label;
 
+        const closedBadge = document.getElementById('fcClosedBadge');
+        if (closedBadge) closedBadge.style.display = data.isClosed ? '' : 'none';
+
+        const visBadge = document.getElementById('fcVisibilityBadge');
+        if (visBadge) {
+            visBadge.className = data.isPublic ? 'badge bg-info text-dark' : 'badge bg-secondary';
+            visBadge.textContent = data.isPublic ? 'Public' : 'Unlisted';
+        }
+
+        const specBanner = document.getElementById('fcSpectatorBanner');
+        if (specBanner) {
+            const isSpectator = Boolean(data.isClosed && !data.isHost && !data.myEntry);
+            specBanner.style.display = isSpectator ? 'block' : 'none';
+        }
+
         const submitPanel = document.getElementById('fcSubmitPanel');
         if (submitPanel) {
-            const showSubmit = data.status === 'submissions' && (!data.myEntry || data.isHost);
+            const showSubmit = data.status === 'submissions' && (data.isHost || (!data.isClosed && !data.myEntry));
             submitPanel.style.display = showSubmit ? 'block' : 'none';
             if (showSubmit) populateSubmissionSelectors(data.entries);
         }
@@ -547,10 +572,194 @@
         applyFinishedResultsToSimulator(data);
     }
 
+    function formatVotingModeLabel(mode) {
+        if (mode === 'tele') return 'Televote Only';
+        if (mode === 'jury') return 'Jury Only';
+        return 'Jury & Televote';
+    }
+
+    function renderBrowseList() {
+        const container = document.getElementById('fcBrowseList');
+        if (!container) return;
+
+        const q = (document.getElementById('fcBrowseSearch')?.value || '').trim().toLowerCase();
+        const filter = document.getElementById('fcBrowseFilter')?.value || 'all';
+
+        const filtered = browseContestsCache.filter(item => {
+            if (filter === 'open' && !(item.status === 'submissions' && !item.isClosed)) return false;
+            if (filter === 'spectate' && !item.isClosed) return false;
+            if (filter === 'voting' && item.status !== 'voting') return false;
+            if (filter === 'finished' && item.status !== 'finished') return false;
+            if (q) {
+                const hay = `${item.title} ${item.theme} ${item.code}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        container.innerHTML = '';
+        if (filtered.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'text-center text-muted py-3';
+            empty.textContent = browseContestsCache.length === 0
+                ? 'No public contests yet — create the first one above!'
+                : 'No public contests match your filter.';
+            container.appendChild(empty);
+            return;
+        }
+
+        const grid = document.createElement('div');
+        grid.className = 'fc-browse-grid';
+
+        filtered.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'fc-browse-item';
+
+            const top = document.createElement('div');
+            const titleRow = document.createElement('div');
+            titleRow.className = 'd-flex justify-content-between align-items-start gap-2';
+
+            const h6 = document.createElement('h6');
+            h6.className = 'fw-bold m-0';
+            h6.textContent = item.title;
+
+            const codeBadge = document.createElement('span');
+            codeBadge.className = 'badge bg-dark';
+            codeBadge.textContent = item.code;
+
+            titleRow.append(h6, codeBadge);
+            top.appendChild(titleRow);
+
+            if (item.theme) {
+                const themeDiv = document.createElement('div');
+                themeDiv.className = 'text-muted small mt-1';
+                themeDiv.textContent = item.theme;
+                top.appendChild(themeDiv);
+            }
+
+            const badges = document.createElement('div');
+            badges.className = 'd-flex flex-wrap gap-1 mt-2';
+
+            const st = document.createElement('span');
+            if (item.status === 'submissions' && item.isClosed) {
+                st.className = 'badge bg-secondary';
+                st.textContent = 'Closed · Watch Only';
+            } else if (item.status === 'submissions') {
+                st.className = 'badge bg-success';
+                st.textContent = 'Open to Join';
+            } else if (item.status === 'voting') {
+                st.className = 'badge bg-warning text-dark';
+                st.textContent = 'Voting Live';
+            } else {
+                st.className = 'badge bg-primary';
+                st.textContent = 'Finished';
+            }
+
+            const fmt = document.createElement('span');
+            fmt.className = 'badge bg-info text-dark';
+            fmt.textContent = formatVotingModeLabel(item.votingMode);
+
+            const cnt = document.createElement('span');
+            cnt.className = 'badge bg-light text-dark border';
+            cnt.textContent = `${item.entryCount} entries`;
+
+            badges.append(st, fmt, cnt);
+            top.appendChild(badges);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            if (item.status === 'submissions' && !item.isClosed) {
+                btn.className = 'btn btn-success btn-sm w-100';
+                btn.textContent = 'Join & Submit Song';
+            } else if (item.isClosed && item.status === 'submissions') {
+                btn.className = 'btn btn-outline-secondary btn-sm w-100';
+                btn.textContent = 'Watch (Spectator)';
+            } else if (item.status === 'voting') {
+                btn.className = 'btn btn-warning btn-sm w-100';
+                btn.textContent = item.isClosed ? 'Listen & Watch' : 'Listen & Vote';
+            } else {
+                btn.className = 'btn btn-primary btn-sm w-100';
+                btn.textContent = 'View Results';
+            }
+            btn.addEventListener('click', () => openContest(item.code));
+
+            card.append(top, btn);
+            grid.appendChild(card);
+        });
+
+        container.appendChild(grid);
+    }
+
+    async function loadBrowseContests() {
+        const container = document.getElementById('fcBrowseList');
+        if (container) {
+            container.innerHTML = '<div class="text-center text-muted py-3">Loading public contests…</div>';
+        }
+        try {
+            const data = await apiFetch('/fan-contests');
+            browseContestsCache = Array.isArray(data.contests) ? data.contests : [];
+            renderBrowseList();
+        } catch (err) {
+            if (container) {
+                container.innerHTML = '';
+                const div = document.createElement('div');
+                div.className = 'text-center text-danger py-3 small';
+                div.textContent = `Could not load public contests (${err.message}). Make sure the updated Cloudflare Worker is deployed.`;
+                container.appendChild(div);
+            }
+        }
+    }
+
+    function setAppMode(mode, scroll = false) {
+        appMode = mode;
+        document.body.classList.remove('mode-choosing', 'mode-simulator', 'mode-fan-contest');
+
+        const chooser = document.getElementById('modeChooser');
+        const simTab = document.getElementById('modeSimulatorTab');
+        const fcTab = document.getElementById('modeFanContestTab');
+        const fcRow = document.getElementById('fanContestRow');
+
+        if (mode === 'choosing') {
+            stopYoutubePlayer();
+            document.body.classList.add('mode-choosing');
+            if (chooser) chooser.style.display = '';
+            if (fcRow) fcRow.style.display = 'none';
+            if (simTab) simTab.className = 'btn btn-outline-primary btn-sm';
+            if (fcTab) fcTab.className = 'btn btn-outline-danger btn-sm';
+            return;
+        }
+
+        if (chooser) chooser.style.display = 'none';
+
+        if (mode === 'fan-contest') {
+            document.body.classList.add('mode-fan-contest');
+            if (fcRow) fcRow.style.display = '';
+            if (simTab) simTab.className = 'btn btn-outline-primary btn-sm';
+            if (fcTab) fcTab.className = 'btn btn-danger btn-sm';
+            renderRecentContests();
+            if (!activeContest) {
+                loadBrowseContests();
+            }
+            if (scroll && fcRow) fcRow.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+            stopYoutubePlayer();
+            document.body.classList.add('mode-simulator');
+            if (fcRow) fcRow.style.display = 'none';
+            if (simTab) simTab.className = 'btn btn-primary btn-sm';
+            if (fcTab) fcTab.className = 'btn btn-outline-danger btn-sm';
+            if (location.hash.startsWith('#contest=')) {
+                history.replaceState(null, '', location.pathname + location.search);
+            }
+        }
+    }
+
     async function openContest(rawCode) {
         const code = String(rawCode || '').trim().toUpperCase();
         if (!code) return;
         try {
+            if (appMode !== 'fan-contest') {
+                setAppMode('fan-contest', false);
+            }
             const data = await apiFetch(`/fan-contests/${encodeURIComponent(code)}`, {}, code);
             saveRecentContest(data.code, data.title);
             if (!location.hash.startsWith('#s=')) {
@@ -563,29 +772,21 @@
     }
 
     function showFanContestSection(scroll = true) {
-        const row = document.getElementById('fanContestRow');
-        if (!row) return;
-        row.style.display = '';
-        renderRecentContests();
-        if (scroll) row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setAppMode('fan-contest', scroll);
     }
 
     function bindEvents() {
-        document.getElementById('toggleFanContestBtn')?.addEventListener('click', () => {
-            const row = document.getElementById('fanContestRow');
-            if (!row) return;
-            if (row.style.display === 'none') {
-                showFanContestSection(true);
-            } else {
-                stopYoutubePlayer();
-                row.style.display = 'none';
-            }
-        });
+        document.getElementById('enterSimulatorBtn')?.addEventListener('click', () => setAppMode('simulator'));
+        document.getElementById('enterFanContestBtn')?.addEventListener('click', () => setAppMode('fan-contest', true));
+        document.getElementById('modeSimulatorTab')?.addEventListener('click', () => setAppMode('simulator'));
+        document.getElementById('modeFanContestTab')?.addEventListener('click', () => setAppMode('fan-contest', true));
+
+        document.getElementById('fcBrowseSearch')?.addEventListener('input', renderBrowseList);
+        document.getElementById('fcBrowseFilter')?.addEventListener('change', renderBrowseList);
+        document.getElementById('fcBrowseRefreshBtn')?.addEventListener('click', loadBrowseContests);
 
         document.getElementById('closeFanContestBtn')?.addEventListener('click', () => {
-            stopYoutubePlayer();
-            const row = document.getElementById('fanContestRow');
-            if (row) row.style.display = 'none';
+            setAppMode('simulator');
         });
 
         document.getElementById('fcBackToLobbyBtn')?.addEventListener('click', () => {
@@ -598,6 +799,7 @@
                 history.replaceState(null, '', location.pathname + location.search);
             }
             renderRecentContests();
+            loadBrowseContests();
         });
 
         document.getElementById('fcClosePlayerBtn')?.addEventListener('click', stopYoutubePlayer);
@@ -607,6 +809,8 @@
             const theme = document.getElementById('fcThemeInput')?.value.trim() || '';
             const votingMode = document.getElementById('fcVotingModeSelect')?.value || 'both';
             const requireApproval = Boolean(document.getElementById('fcRequireApproval')?.checked);
+            const isPublic = Boolean(document.getElementById('fcIsPublic')?.checked);
+            const isClosed = Boolean(document.getElementById('fcIsClosed')?.checked);
 
             if (title.length < 2) {
                 alert('Please enter a contest title (at least 2 characters).');
@@ -615,7 +819,7 @@
             try {
                 const created = await apiFetch('/fan-contests', {
                     method: 'POST',
-                    body: JSON.stringify({ title, theme, votingMode, requireApproval })
+                    body: JSON.stringify({ title, theme, votingMode, requireApproval, isPublic, isClosed })
                 });
                 setHostToken(created.code, created.hostToken);
                 await openContest(created.code);
@@ -760,6 +964,32 @@
             }
         });
 
+        document.getElementById('fcTogglePublicBtn')?.addEventListener('click', async () => {
+            if (!activeContest) return;
+            try {
+                await apiFetch(`/fan-contests/${activeContest.code}/host`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'update_settings', isPublic: !activeContest.isPublic })
+                }, activeContest.code);
+                await openContest(activeContest.code);
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        document.getElementById('fcToggleClosedBtn')?.addEventListener('click', async () => {
+            if (!activeContest) return;
+            try {
+                await apiFetch(`/fan-contests/${activeContest.code}/host`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'update_settings', isClosed: !activeContest.isClosed })
+                }, activeContest.code);
+                await openContest(activeContest.code);
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
         document.getElementById('fcOpenVotingBtn')?.addEventListener('click', async () => {
             if (!activeContest) return;
             try {
@@ -817,6 +1047,15 @@
 
     bindEvents();
 
+    const initialHash = location.hash || '';
+    if (initialHash.startsWith('#contest=')) {
+        setAppMode('fan-contest', false);
+    } else if (initialHash.startsWith('#s=')) {
+        setAppMode('simulator', false);
+    } else {
+        setAppMode('choosing', false);
+    }
+
     ESC.ready.then(ok => {
         if (!ok) return;
         const hash = location.hash || '';
@@ -829,6 +1068,8 @@
 
     ESC.fanContest = {
         openContest,
-        showFanContestSection
+        showFanContestSection,
+        setAppMode,
+        loadBrowseContests
     };
 })();

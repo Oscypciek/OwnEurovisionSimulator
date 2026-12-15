@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS fan_contests (
     status TEXT NOT NULL DEFAULT 'submissions',
     require_approval INTEGER NOT NULL DEFAULT 1,
     voting_mode TEXT NOT NULL DEFAULT 'both',
+    is_public INTEGER NOT NULL DEFAULT 1,
+    is_closed INTEGER NOT NULL DEFAULT 0,
     results_json TEXT,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL

@@ -119,6 +119,32 @@ async function getActiveContest(env, code) {
     return contest;
 }
 
+async function handleListFanContests(env) {
+    const now = Date.now();
+    const res = await env.DB.prepare(
+        `SELECT fc.code, fc.title, fc.theme, fc.status, fc.voting_mode, fc.is_closed, fc.created_at, fc.expires_at,
+                (SELECT COUNT(*) FROM fan_entries fe WHERE fe.contest_code = fc.code AND fe.approved = 1) AS entry_count
+         FROM fan_contests fc
+         WHERE fc.is_public = 1 AND fc.expires_at > ?
+         ORDER BY fc.created_at DESC
+         LIMIT 50`
+    ).bind(now).all();
+
+    const contests = (res.results || []).map(r => ({
+        code: r.code,
+        title: r.title,
+        theme: r.theme,
+        status: r.status,
+        votingMode: r.voting_mode,
+        isClosed: Boolean(r.is_closed),
+        entryCount: Number(r.entry_count || 0),
+        createdAt: r.created_at,
+        expiresAt: r.expires_at
+    }));
+
+    return jsonResponse({ contests });
+}
+
 async function handleCreateFanContest(request, env) {
     let body;
     try {
@@ -131,6 +157,8 @@ async function handleCreateFanContest(request, env) {
     const theme = cleanText(body?.theme, 140);
     const votingMode = ['both', 'tele', 'jury'].includes(body?.votingMode) ? body.votingMode : 'both';
     const requireApproval = body?.requireApproval === false ? 0 : 1;
+    const isPublic = body?.isPublic === false ? 0 : 1;
+    const isClosed = body?.isClosed === true ? 1 : 0;
 
     if (title.length < 2) {
         return jsonResponse({ error: 'Contest title must be at least 2 characters.' }, 400);
@@ -166,8 +194,8 @@ async function handleCreateFanContest(request, env) {
             'INSERT INTO rate_limits (ip_hash, last_submit_ms) VALUES (?, ?) ON CONFLICT(ip_hash) DO UPDATE SET last_submit_ms = excluded.last_submit_ms'
         ).bind(rateKey, now),
         env.DB.prepare(
-            'INSERT INTO fan_contests (code, title, theme, host_token_hash, status, require_approval, voting_mode, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        ).bind(code, title, theme, hostTokenHash, 'submissions', requireApproval, votingMode, now, expiresAt)
+            'INSERT INTO fan_contests (code, title, theme, host_token_hash, status, require_approval, voting_mode, is_public, is_closed, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        ).bind(code, title, theme, hostTokenHash, 'submissions', requireApproval, votingMode, isPublic, isClosed, now, expiresAt)
     ];
 
     if (Math.random() < 0.1) {
@@ -247,6 +275,8 @@ async function handleGetFanContest(request, env, code) {
         status: contest.status,
         requireApproval: Boolean(contest.require_approval),
         votingMode: contest.voting_mode,
+        isPublic: Boolean(contest.is_public),
+        isClosed: Boolean(contest.is_closed),
         expiresAt: contest.expires_at,
         isHost,
         myEntry,
@@ -264,6 +294,9 @@ async function handleSubmitFanEntry(request, env, code) {
     const hostToken = cleanText(request.headers.get('X-Host-Token') || '', 128);
     const isHost = Boolean(hostToken && (await sha256Hex(hostToken)) === contest.host_token_hash);
 
+    if (contest.is_closed === 1 && !isHost) {
+        return jsonResponse({ error: 'This contest is closed to new entries (Spectator Mode).' }, 403);
+    }
     if (contest.status !== 'submissions' && !isHost) {
         return jsonResponse({ error: 'Submissions are closed for this contest.' }, 400);
     }
@@ -468,6 +501,14 @@ async function handleHostAction(request, env, code) {
         return jsonResponse({ ok: true, status: nextStatus });
     }
 
+    if (action === 'update_settings') {
+        const nextPublic = typeof body?.isPublic === 'boolean' ? (body.isPublic ? 1 : 0) : contest.is_public;
+        const nextClosed = typeof body?.isClosed === 'boolean' ? (body.isClosed ? 1 : 0) : contest.is_closed;
+        await env.DB.prepare('UPDATE fan_contests SET is_public = ?, is_closed = ? WHERE code = ?')
+            .bind(nextPublic, nextClosed, contest.code).run();
+        return jsonResponse({ ok: true, isPublic: Boolean(nextPublic), isClosed: Boolean(nextClosed) });
+    }
+
     if (action === 'publish_results') {
         if (!body?.results || typeof body.results !== 'object') {
             return jsonResponse({ error: 'Missing results payload' }, 400);
@@ -635,6 +676,9 @@ export default {
             }
 
             // Fan Contest endpoints (Beta)
+            if (request.method === 'GET' && path === '/fan-contests') {
+                return await handleListFanContests(env);
+            }
             if (request.method === 'POST' && path === '/fan-contests') {
                 return await handleCreateFanContest(request, env);
             }

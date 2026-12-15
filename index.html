@@ -60,9 +60,66 @@
     </div>
 
     <div class="eurovision-simulator container-fluid">
-        <h1 class="text-center mb-4">YOUR VERY OWN EUROVISION SIMULATOR</h1>
+        <h1 class="text-center mb-3">YOUR VERY OWN EUROVISION SIMULATOR</h1>
 
-        <div class="row mb-4">
+        <!-- Persistent Mode Switcher -->
+        <div id="modeSwitcherBar" class="mode-switcher-bar mb-3">
+            <button id="modeSimulatorTab" type="button" class="btn btn-primary btn-sm">
+                <i class="bi bi-sliders me-1"></i>AI Simulator
+            </button>
+            <button id="modeFanContestTab" type="button" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-vinyl-fill me-1"></i>Fan Contest <span class="badge bg-warning text-dark ms-1">BETA</span>
+            </button>
+        </div>
+
+        <!-- Entry Mode Picker (shown on initial load when no direct hash) -->
+        <div id="modeChooser" class="row justify-content-center mb-4" style="display: none;">
+            <div class="col-xl-10">
+                <div class="card settings-card mode-chooser-card">
+                    <div class="card-body p-4">
+                        <div class="text-center mb-4">
+                            <h2 class="mb-1">Choose How You Want to Play</h2>
+                            <p class="text-muted mb-0">Pick a mode below — you can switch anytime from the top bar.</p>
+                        </div>
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <div class="mode-option-card h-100 p-4 d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="mode-option-icon mb-2">🎛️</div>
+                                        <h3 class="fw-bold mb-2">Eurovision AI Simulator</h3>
+                                        <p class="text-muted small mb-3">
+                                            Pick 11–50 countries (or custom entries), customize Jury &amp; Televote odds, genres, running order, cast your own ballot, and run Semi-Finals + Grand Final reveals.
+                                        </p>
+                                    </div>
+                                    <button id="enterSimulatorBtn" type="button" class="btn btn-primary w-100">
+                                        <i class="bi bi-play-circle-fill me-1"></i>Enter AI Simulator
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mode-option-card mode-option-card--beta h-100 p-4 d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="d-flex align-items-center gap-2 mb-2">
+                                            <span class="mode-option-icon">🎤</span>
+                                            <span class="badge bg-warning text-dark">BETA</span>
+                                        </div>
+                                        <h3 class="fw-bold mb-2">Community Fan Contest</h3>
+                                        <p class="text-muted small mb-3">
+                                            Browse open community editions, claim a country and submit a real YouTube song, vote on entries, watch closed editions as a spectator, or host your own edition.
+                                        </p>
+                                    </div>
+                                    <button id="enterFanContestBtn" type="button" class="btn btn-danger w-100">
+                                        <i class="bi bi-vinyl-fill me-1"></i>Browse &amp; Join Fan Contests
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4" id="menuCardRow">
             <div class="col-12">
                 <div class="card menu-card">
                     <div class="card-body">
@@ -74,11 +131,10 @@
                             <button id="toggleDarkMode" class="btn btn-outline-secondary btn-sm" title="Toggle light/dark theme"><i class="bi bi-moon-stars-fill"></i>Dark mode</button>
                             <button id="toggleFestiveMode" class="btn btn-outline-info btn-sm" title="Toggle winter snowfall and festive accents"><i class="bi bi-snow2"></i>Winter</button>
                             <button id="toggleLeaderboardBtn" class="btn btn-outline-success btn-sm" title="Show/hide global leaderboard"><i class="bi bi-trophy-fill"></i>Leaderboard</button>
-                            <button id="toggleFanContestBtn" class="btn btn-outline-danger btn-sm" title="Host or join a real-song Fan Contest (Beta)"><i class="bi bi-vinyl-fill"></i>Fan Contest <span class="badge bg-warning text-dark ms-1">BETA</span></button>
                         </div>
 
                         <!-- Run simulation: hero action -->
-                        <div class="menu-section">
+                        <div class="menu-section sim-only">
                             <span class="menu-section-title"><i class="bi bi-lightning-charge-fill"></i>Run</span>
                             <button id="generateButton" class="btn menu-btn-hero" title="Run the contest with the current settings"><i class="bi bi-play-fill"></i>GENERATE</button>
                             <button id="resetButton" class="btn btn-outline-danger" title="Clear current results and re-enable the settings panel"><i class="bi bi-arrow-counterclockwise"></i>Reset</button>
@@ -88,21 +144,21 @@
                         <div class="menu-section">
                             <span class="menu-section-title"><i class="bi bi-bar-chart-line-fill"></i>View Results</span>
                             <button id="finaleButton" class="btn btn-success" disabled title="Show the Grand Final results table and charts"><i class="bi bi-trophy-fill"></i>Final</button>
-                            <button id="semiFinal1Button" class="btn btn-info" disabled title="Show Semi-Final 1 results and charts"><i class="bi bi-1-circle-fill"></i>Semi 1</button>
-                            <button id="semiFinal2Button" class="btn btn-info" disabled title="Show Semi-Final 2 results and charts"><i class="bi bi-2-circle-fill"></i>Semi 2</button>
+                            <button id="semiFinal1Button" class="btn btn-info sim-only" disabled title="Show Semi-Final 1 results and charts"><i class="bi bi-1-circle-fill"></i>Semi 1</button>
+                            <button id="semiFinal2Button" class="btn btn-info sim-only" disabled title="Show Semi-Final 2 results and charts"><i class="bi bi-2-circle-fill"></i>Semi 2</button>
                         </div>
 
                         <!-- Live simulation -->
                         <div class="menu-section">
                             <span class="menu-section-title"><i class="bi bi-broadcast"></i>Live Simulation</span>
-                            <button id="simulateSemiDrawButton" class="btn btn-primary" disabled title="Animate the semi-final allocation draw"><i class="bi bi-shuffle"></i>Semi Draw</button>
-                            <button id="simulateButton" class="btn btn-secondary" disabled title="Animate the live televoting reveal of a semi-final"><i class="bi bi-tv-fill"></i>Semi-Final</button>
+                            <button id="simulateSemiDrawButton" class="btn btn-primary sim-only" disabled title="Animate the semi-final allocation draw"><i class="bi bi-shuffle"></i>Semi Draw</button>
+                            <button id="simulateButton" class="btn btn-secondary sim-only" disabled title="Animate the live televoting reveal of a semi-final"><i class="bi bi-tv-fill"></i>Semi-Final</button>
                             <button id="dynamicVotingButton" class="btn btn-warning" disabled title="Run the interactive Grand Final reveal (jury, then televoting)"><i class="bi bi-mic-fill"></i>Final Voting</button>
                             <button id="dynamicESCVotingButton" class="btn btn-warning" disabled title="Full ESC-style voting reveal (semis + final)"><i class="bi bi-music-note-beamed"></i>ESC Voting</button>
                         </div>
 
                         <!-- Scenarios save/load -->
-                        <div class="menu-section">
+                        <div class="menu-section sim-only">
                             <span class="menu-section-title"><i class="bi bi-folder2"></i>Scenarios</span>
                             <button id="saveScenarioButton" class="btn btn-success" title="Download the current setup as a JSON scenario file"><i class="bi bi-floppy-fill"></i>Save</button>
                             <button id="loadScenarioButton" class="btn btn-info" title="Load a scenario from a previously saved JSON file"><i class="bi bi-folder2-open"></i>Load</button>
@@ -112,12 +168,12 @@
                         <!-- Quick tools -->
                         <div class="menu-section">
                             <span class="menu-section-title"><i class="bi bi-tools"></i>Quick Tools</span>
-                            <button id="big5HostButton" class="btn btn-primary" title="Auto-select France, Germany, Italy, Spain, UK + a host country (all marked as auto-qualifiers, fills out to 27 countries)"><i class="bi bi-stars"></i>Big 5 + Host</button>
-                            <button id="classic37Button" class="btn btn-outline-primary" title="Classic 37-country ESC setup: Big 5 + Host (AQ) + 31 countries with randomized odds, genres and scenographies"><i class="bi bi-globe-europe-africa"></i>Classic 37</button>
-                            <button id="randomEscButton" class="btn btn-warning" title="Randomly pick 26 currently-active countries and randomize odds, genres and scenographies"><i class="bi bi-dice-5-fill"></i>Random ESC</button>
+                            <button id="big5HostButton" class="btn btn-primary sim-only" title="Auto-select France, Germany, Italy, Spain, UK + a host country (all marked as auto-qualifiers, fills out to 27 countries)"><i class="bi bi-stars"></i>Big 5 + Host</button>
+                            <button id="classic37Button" class="btn btn-outline-primary sim-only" title="Classic 37-country ESC setup: Big 5 + Host (AQ) + 31 countries with randomized odds, genres and scenographies"><i class="bi bi-globe-europe-africa"></i>Classic 37</button>
+                            <button id="randomEscButton" class="btn btn-warning sim-only" title="Randomly pick 26 currently-active countries and randomize odds, genres and scenographies"><i class="bi bi-dice-5-fill"></i>Random ESC</button>
                             <button id="exportCsvButton" class="btn btn-outline-secondary" disabled title="Download the most recent final results as a CSV file"><i class="bi bi-filetype-csv"></i>Export CSV</button>
                             <button id="exportPngButton" class="btn btn-outline-secondary" disabled title="Save the currently visible results as a PNG image"><i class="bi bi-image"></i>Export PNG</button>
-                            <button id="shareLinkButton" class="btn btn-outline-info" title="Copy a URL that contains the current scenario to clipboard"><i class="bi bi-share-fill"></i>Share Setup</button>
+                            <button id="shareLinkButton" class="btn btn-outline-info sim-only" title="Copy a URL that contains the current scenario to clipboard"><i class="bi bi-share-fill"></i>Share Setup</button>
                         </div>
 
                     </div>
@@ -177,6 +233,18 @@
                                                         Require host approval before submitted songs go public (recommended against trolls)
                                                     </label>
                                                 </div>
+                                                <div class="form-check mt-1">
+                                                    <input class="form-check-input" type="checkbox" id="fcIsPublic" checked>
+                                                    <label class="form-check-label small" for="fcIsPublic">
+                                                        List on public <strong>Browse Contests</strong> (anyone can find and join/watch)
+                                                    </label>
+                                                </div>
+                                                <div class="form-check mt-1">
+                                                    <input class="form-check-input" type="checkbox" id="fcIsClosed">
+                                                    <label class="form-check-label small" for="fcIsClosed">
+                                                        <strong>Closed / Spectator-only</strong> (lock new entries — others can only watch &amp; listen)
+                                                    </label>
+                                                </div>
                                             </div>
                                             <div class="col-12 mt-2">
                                                 <button id="fcCreateBtn" type="button" class="btn btn-primary btn-sm">
@@ -189,7 +257,7 @@
                                 <div class="col-lg-5">
                                     <div class="fc-panel p-3 h-100 d-flex flex-column justify-content-between">
                                         <div>
-                                            <h5 class="fw-bold mb-3">Join Existing Contest</h5>
+                                            <h5 class="fw-bold mb-3">Join by Code</h5>
                                             <label for="fcJoinCodeInput" class="form-label small fw-bold">Contest Code</label>
                                             <div class="input-group input-group-sm mb-2">
                                                 <input type="text" id="fcJoinCodeInput" class="form-control text-uppercase" maxlength="12" placeholder="e.g. ESC492">
@@ -201,6 +269,32 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- Public Browse List -->
+                            <div id="fcBrowsePanel" class="fc-panel p-3 mt-3">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <div>
+                                        <h5 class="m-0 fw-bold"><i class="bi bi-globe2 me-1"></i>Browse Public Fan Contests</h5>
+                                        <small class="text-muted">Every public edition appears here so anyone can join or spectate</small>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <input type="search" id="fcBrowseSearch" class="form-control form-control-sm" style="width: 190px;" placeholder="Filter by title or code...">
+                                        <select id="fcBrowseFilter" class="form-select form-select-sm" style="width: auto;">
+                                            <option value="all">All Public</option>
+                                            <option value="open">Open to Join</option>
+                                            <option value="spectate">Closed (Watch Only)</option>
+                                            <option value="voting">Voting Live</option>
+                                            <option value="finished">Finished</option>
+                                        </select>
+                                        <button id="fcBrowseRefreshBtn" type="button" class="btn btn-outline-primary btn-sm">
+                                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="fcBrowseList">
+                                    <div class="text-center text-muted py-3">Loading public contests…</div>
+                                </div>
+                            </div>
                         </div>
 
                         <div id="fcActiveView" style="display: none;">
@@ -210,6 +304,8 @@
                                         <div class="d-flex flex-wrap align-items-center gap-2">
                                             <h4 id="fcActiveTitle" class="m-0 fw-bold"></h4>
                                             <span id="fcStatusBadge" class="badge"></span>
+                                            <span id="fcClosedBadge" class="badge bg-secondary" style="display: none;"><i class="bi bi-eye-fill me-1"></i>Closed · Watch Only</span>
+                                            <span id="fcVisibilityBadge" class="badge bg-info text-dark"></span>
                                             <span class="badge bg-dark" id="fcCodeBadge"></span>
                                         </div>
                                         <div id="fcActiveTheme" class="text-muted small mt-1"></div>
@@ -217,9 +313,14 @@
                                     <div class="d-flex flex-wrap gap-2">
                                         <button id="fcCopyInviteBtn" type="button" class="btn btn-outline-info btn-sm"><i class="bi bi-link-45deg me-1"></i>Copy Invite Link</button>
                                         <button id="fcRefreshBtn" type="button" class="btn btn-outline-primary btn-sm"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
-                                        <button id="fcBackToLobbyBtn" type="button" class="btn btn-outline-secondary btn-sm">Switch Contest</button>
+                                        <button id="fcBackToLobbyBtn" type="button" class="btn btn-outline-secondary btn-sm">Back to Browse</button>
                                     </div>
                                 </div>
+                            </div>
+
+                            <div id="fcSpectatorBanner" class="alert alert-info py-2 px-3 mb-3" style="display: none;">
+                                <i class="bi bi-eye-fill me-1"></i>
+                                <strong>Spectator Mode:</strong> This contest is closed to new participants. You can watch &amp; listen to all submitted songs, track voting progress, and view final results.
                             </div>
 
                             <!-- Host Moderation & Phase Controls -->
@@ -228,6 +329,8 @@
                                     <h5 class="m-0 fw-bold"><i class="bi bi-shield-lock-fill me-1"></i>Host Controls</h5>
                                     <div class="d-flex flex-wrap gap-2">
                                         <button id="fcCopyHostCodeBtn" type="button" class="btn btn-outline-dark btn-sm">Copy Host Code</button>
+                                        <button id="fcTogglePublicBtn" type="button" class="btn btn-outline-info btn-sm"></button>
+                                        <button id="fcToggleClosedBtn" type="button" class="btn btn-outline-secondary btn-sm"></button>
                                         <button id="fcOpenSubmissionsBtn" type="button" class="btn btn-outline-secondary btn-sm" style="display: none;">Reopen Submissions</button>
                                         <button id="fcOpenVotingBtn" type="button" class="btn btn-warning btn-sm" style="display: none;"><i class="bi bi-unlock-fill me-1"></i>Start Voting Phase</button>
                                         <button id="fcFinishContestBtn" type="button" class="btn btn-success btn-sm" style="display: none;"><i class="bi bi-trophy-fill me-1"></i>Calculate &amp; Publish Results</button>
@@ -373,7 +476,7 @@
             </div>
         </div>
 
-        <div class="row">
+        <div class="row" id="settingsRow">
             <div class="col-md-12">
                 <div class="card settings-card">
                     <div class="card-body">
@@ -652,7 +755,7 @@
                                             <label for="maxOddsDifference" class="form-label">Max Jury-Tele Odds Difference:</label>
                                             <input type="number" id="maxOddsDifference" class="form-control" value="75" min="0" max="499">
                                         </div>
-                                        <div class="row">
+                                        <div class="row" id="settingsRow">
                                             <div class="col-6">
                                                 <label for="minOdds" class="form-label">Min Odds:</label>
                                                 <input type="number" id="minOdds" class="form-control" value="1" min="1" max="500">
