@@ -70,9 +70,13 @@
                                         <option value="jury">Jury Only (12–1)</option>
                                     </select>
                                 </div>
-                                <div class="col-12">
+                                <div class="col-md-7">
                                     <label for="fcThemeInput" class="form-label small fw-bold">Theme / Rules (optional)</label>
                                     <input type="text" id="fcThemeInput" class="form-control form-control-sm" maxlength="140" placeholder="e.g. No former ESC entries, songs released after 2020">
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="fcCustomHostCodeInput" class="form-label small fw-bold">Host Passcode (optional, min 6 chars)</label>
+                                    <input type="text" id="fcCustomHostCodeInput" class="form-control form-control-sm" maxlength="64" placeholder="Leave blank for random code">
                                 </div>
                                 <div class="col-12 mt-2">
                                     <div class="form-check">
@@ -197,13 +201,18 @@
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                     <h5 class="m-0 fw-bold"><i class="bi bi-shield-lock-fill me-1"></i>Host Controls</h5>
                     <div class="d-flex flex-wrap gap-2">
+                        <button id="fcRevealHostCodeBtn" type="button" class="btn btn-outline-secondary btn-sm">Show Host Code</button>
                         <button id="fcCopyHostCodeBtn" type="button" class="btn btn-outline-dark btn-sm">Copy Host Code</button>
                         <button id="fcTogglePublicBtn" type="button" class="btn btn-outline-info btn-sm"></button>
                         <button id="fcToggleClosedBtn" type="button" class="btn btn-outline-secondary btn-sm"></button>
                         <button id="fcOpenSubmissionsBtn" type="button" class="btn btn-outline-secondary btn-sm" style="display: none;">Reopen Submissions</button>
                         <button id="fcOpenVotingBtn" type="button" class="btn btn-warning btn-sm" style="display: none;"><i class="bi bi-unlock-fill me-1"></i>Start Voting Phase</button>
                         <button id="fcFinishContestBtn" type="button" class="btn btn-success btn-sm" style="display: none;"><i class="bi bi-trophy-fill me-1"></i>Calculate &amp; Publish Results</button>
+                        <button id="fcDeleteContestBtn" type="button" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash-fill me-1"></i>Delete</button>
                     </div>
+                </div>
+                <div id="fcHostCodeBox" class="small text-muted mb-2" style="display: none;">
+                    Host Recovery Code: <code id="fcHostCodeValue" class="user-select-all"></code> (keep private — use this if you clear your browser)
                 </div>
                 <div id="fcPendingWrap" style="display: none;">
                     <div class="small fw-bold mb-1">Pending Submissions (Approve or Reject):</div>
@@ -262,7 +271,7 @@
             <div id="fcIdentityBar" class="fc-panel p-3 mb-3">
                 <div id="fcMyEntryStatus" class="small"></div>
                 <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                    <input type="text" id="fcRestoreTokenInput" class="form-control form-control-sm" style="max-width: 280px;" placeholder="Have a Voter or Host code? Paste here">
+                    <input type="text" id="fcRestoreTokenInput" class="form-control form-control-sm" style="max-width: 310px;" placeholder="Lost access? Paste Host Passcode or Voter Code">
                     <button id="fcRestoreTokenBtn" type="button" class="btn btn-outline-primary btn-sm">Apply Code</button>
                 </div>
             </div>

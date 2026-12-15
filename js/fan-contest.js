@@ -291,6 +291,13 @@
             toggleClosedBtn.textContent = data.isClosed ? 'Reopen to New Entries' : 'Close to New Entries (Watch Only)';
         }
 
+        const codeBox = document.getElementById('fcHostCodeBox');
+        const codeVal = document.getElementById('fcHostCodeValue');
+        const revealBtn = document.getElementById('fcRevealHostCodeBtn');
+        if (codeBox) codeBox.style.display = 'none';
+        if (codeVal) codeVal.textContent = getHostToken(data.code) || '(Admin)';
+        if (revealBtn) revealBtn.textContent = 'Show Host Code';
+
         const pendingWrap = document.getElementById('fcPendingWrap');
         const pendingList = document.getElementById('fcPendingList');
         const pending = data.entries.filter(e => !e.approved);
@@ -785,19 +792,31 @@
             const requireApproval = Boolean(document.getElementById('fcRequireApproval')?.checked);
             const isPublic = Boolean(document.getElementById('fcIsPublic')?.checked);
             const isClosed = Boolean(document.getElementById('fcIsClosed')?.checked);
+            const hostPasscode = document.getElementById('fcCustomHostCodeInput')?.value.trim() || '';
 
             if (title.length < 2) {
                 alert('Please enter a contest title (at least 2 characters).');
+                return;
+            }
+            if (hostPasscode && hostPasscode.length < 6) {
+                alert('Custom Host Passcode must be at least 6 characters (or leave blank for a random code).');
                 return;
             }
             createBtn.disabled = true;
             try {
                 const created = await apiFetch('/fan-contests', {
                     method: 'POST',
-                    body: JSON.stringify({ title, theme, votingMode, requireApproval, isPublic, isClosed })
+                    body: JSON.stringify({ title, theme, votingMode, requireApproval, isPublic, isClosed, hostPasscode })
                 });
                 setHostToken(created.code, created.hostToken);
+                const passEl = document.getElementById('fcCustomHostCodeInput');
+                if (passEl) passEl.value = '';
                 await openContest(created.code);
+                alert(
+                    `Contest "${title}" created! (Code: ${created.code})\n\n` +
+                    `SAVE YOUR HOST RECOVERY CODE (in case you clear your browser):\n` +
+                    `${created.hostToken}`
+                );
             } catch (err) {
                 alert(`Failed to create contest: ${err.message}`);
             } finally {
@@ -826,6 +845,30 @@
                 alert(`Invite link copied!\n${url}`);
             } catch {
                 prompt('Copy this invite link:', url);
+            }
+        });
+
+        document.getElementById('fcRevealHostCodeBtn')?.addEventListener('click', () => {
+            const box = document.getElementById('fcHostCodeBox');
+            const btn = document.getElementById('fcRevealHostCodeBtn');
+            if (!box || !btn) return;
+            const show = box.style.display === 'none';
+            box.style.display = show ? 'block' : 'none';
+            btn.textContent = show ? 'Hide Host Code' : 'Show Host Code';
+        });
+
+        document.getElementById('fcDeleteContestBtn')?.addEventListener('click', async () => {
+            if (!activeContest) return;
+            if (!confirm(`Permanently delete "${activeContest.title}" (${activeContest.code}) and all its entries?`)) return;
+            try {
+                await apiFetch(`/fan-contests/${activeContest.code}/host`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'delete_contest' })
+                }, activeContest.code);
+                localStorage.removeItem(`esc_fc_host_${activeContest.code}`);
+                document.getElementById('fcBackToLobbyBtn')?.click();
+            } catch (err) {
+                alert(`Could not delete contest: ${err.message}`);
             }
         });
 

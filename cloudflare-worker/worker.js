@@ -169,6 +169,12 @@ async function ensureFanContestSchema(env) {
     return fanSchemaPromise;
 }
 
+async function isContestHost(env, contest, hostToken) {
+    if (!hostToken || !contest) return false;
+    if (env.ADMIN_SECRET && hostToken === env.ADMIN_SECRET) return true;
+    return (await sha256Hex(hostToken)) === contest.host_token_hash;
+}
+
 async function getActiveContest(env, code) {
     const cleanCode = cleanText(code, 12).toUpperCase();
     if (!/^[A-Z0-9]{4,12}$/.test(cleanCode)) return null;
@@ -217,9 +223,13 @@ async function handleCreateFanContest(request, env) {
     const requireApproval = body?.requireApproval === false ? 0 : 1;
     const isPublic = body?.isPublic === false ? 0 : 1;
     const isClosed = body?.isClosed === true ? 1 : 0;
+    const customPasscode = cleanText(body?.hostPasscode || '', 64);
 
     if (title.length < 2) {
         return jsonResponse({ error: 'Contest title must be at least 2 characters.' }, 400);
+    }
+    if (customPasscode && customPasscode.length < 6) {
+        return jsonResponse({ error: 'Custom host passcode must be at least 6 characters (or leave empty for auto-generated).' }, 400);
     }
 
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -243,7 +253,7 @@ async function handleCreateFanContest(request, env) {
         return jsonResponse({ error: 'Could not allocate contest code, try again.' }, 503);
     }
 
-    const hostToken = generateSecretToken(16);
+    const hostToken = customPasscode || generateSecretToken(16);
     const hostTokenHash = await sha256Hex(hostToken);
     const expiresAt = now + CONTEST_TTL_MS;
 
@@ -273,7 +283,7 @@ async function handleGetFanContest(request, env, code) {
 
     const hostToken = cleanText(request.headers.get('X-Host-Token') || '', 128);
     const voterToken = cleanText(request.headers.get('X-Voter-Token') || '', 128);
-    const isHost = Boolean(hostToken && (await sha256Hex(hostToken)) === contest.host_token_hash);
+    const isHost = await isContestHost(env, contest, hostToken);
     const voterHash = voterToken ? await sha256Hex(voterToken) : '';
 
     const entriesRes = await env.DB.prepare(
@@ -350,7 +360,7 @@ async function handleSubmitFanEntry(request, env, code) {
     }
 
     const hostToken = cleanText(request.headers.get('X-Host-Token') || '', 128);
-    const isHost = Boolean(hostToken && (await sha256Hex(hostToken)) === contest.host_token_hash);
+    const isHost = await isContestHost(env, contest, hostToken);
 
     if (contest.is_closed === 1 && !isHost) {
         return jsonResponse({ error: 'This contest is closed to new entries (Spectator Mode).' }, 403);
@@ -521,7 +531,7 @@ async function handleHostAction(request, env, code) {
     }
 
     const hostToken = cleanText(request.headers.get('X-Host-Token') || '', 128);
-    if (!hostToken || (await sha256Hex(hostToken)) !== contest.host_token_hash) {
+    if (!(await isContestHost(env, contest, hostToken))) {
         return jsonResponse({ error: 'Host authorization failed.' }, 403);
     }
 
@@ -567,6 +577,14 @@ async function handleHostAction(request, env, code) {
         return jsonResponse({ ok: true, isPublic: Boolean(nextPublic), isClosed: Boolean(nextClosed) });
     }
 
+    if (action === 'delete_contest') {
+        await env.DB.batch([
+            env.DB.prepare('DELETE FROM fan_entries WHERE contest_code = ?').bind(contest.code),
+            env.DB.prepare('DELETE FROM fan_contests WHERE code = ?').bind(contest.code)
+        ]);
+        return jsonResponse({ ok: true, deleted: true });
+    }
+
     if (action === 'publish_results') {
         if (!body?.results || typeof body.results !== 'object') {
             return jsonResponse({ error: 'Missing results payload' }, 400);
@@ -589,7 +607,7 @@ async function handleGetHostBallots(request, env, code) {
         return jsonResponse({ error: 'Fan contest not found or expired.' }, 404);
     }
     const hostToken = cleanText(request.headers.get('X-Host-Token') || '', 128);
-    if (!hostToken || (await sha256Hex(hostToken)) !== contest.host_token_hash) {
+    if (!(await isContestHost(env, contest, hostToken))) {
         return jsonResponse({ error: 'Host authorization failed.' }, 403);
     }
 
