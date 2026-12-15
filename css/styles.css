@@ -907,11 +907,25 @@ body.dark-mode select {
     border-color: var(--input-border);
 }
 
-body.dark-mode .table th,
-body.dark-mode .table td,
 body.dark-mode .eurovision-table th,
 body.dark-mode .eurovision-table td {
     color: var(--text-color);
+}
+
+body.dark-mode .eurovision-table th {
+    background-color: var(--table-header-bg);
+}
+
+body.dark-mode .eurovision-table tbody tr:nth-child(even) {
+    background-color: var(--table-row-even);
+    --bs-table-striped-bg: var(--table-row-even);
+    --bs-table-accent-bg: var(--table-row-even);
+}
+
+body.dark-mode .eurovision-table tbody tr:nth-child(odd) {
+    background-color: var(--table-row-odd);
+    --bs-table-striped-bg: var(--table-row-odd);
+    --bs-table-accent-bg: var(--table-row-odd);
 }
 
 body.dark-mode .card:not(.menu-card):not(.settings-card) {
@@ -1219,10 +1233,17 @@ body.dark-mode .autosave-banner {
     margin-right: 6px;
 }
 
-.fan-contest-card .fc-panel {
-    background: var(--card-bg);
-    border: 1px solid var(--table-cell-border);
-    border-radius: 10px;
+.fc-hero-subtitle {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.fc-panel {
+    background: var(--card-background);
+    color: var(--text-color);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    box-shadow: 0 6px 24px var(--card-shadow);
+    backdrop-filter: blur(4px);
 }
 
 .fan-contest-card .fc-host-panel {
@@ -1235,10 +1256,6 @@ body.dark-mode .autosave-banner {
     border-radius: 8px;
     overflow: hidden;
     background: #000;
-}
-
-body.dark-mode .fan-contest-card .fc-panel {
-    background: rgba(255, 255, 255, 0.03);
 }
 
 body.dark-mode .fan-contest-card .btn-outline-dark {
@@ -1265,7 +1282,8 @@ body.mode-choosing #dynamicVotingArea {
 }
 
 .mode-option-card {
-    background: var(--card-bg);
+    background: var(--card-background);
+    color: var(--text-color);
     border: 1px solid var(--table-cell-border);
     border-radius: 12px;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -1295,16 +1313,22 @@ body.mode-choosing #dynamicVotingArea {
     border: 1px solid var(--table-cell-border);
     border-radius: 10px;
     padding: 12px 14px;
-    background: var(--card-bg);
+    background: var(--table-row-odd);
+    color: var(--text-color);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     gap: 10px;
 }
 
-body.dark-mode .mode-option-card,
+body.dark-mode .mode-option-card {
+    background: #262626;
+    border-color: #444;
+}
+
 body.dark-mode .fc-browse-item {
-    background: rgba(255, 255, 255, 0.04);
+    background: #282828;
+    border-color: #4a5568;
 }
 
 

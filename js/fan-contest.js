@@ -533,8 +533,13 @@
 
         const visBadge = document.getElementById('fcVisibilityBadge');
         if (visBadge) {
-            visBadge.className = data.isPublic ? 'badge bg-info text-dark' : 'badge bg-secondary';
-            visBadge.textContent = data.isPublic ? 'Public' : 'Unlisted';
+            if (data.isPublic === undefined) {
+                visBadge.className = 'badge bg-danger';
+                visBadge.textContent = 'Worker Outdated (Redeploy worker.js)';
+            } else {
+                visBadge.className = data.isPublic ? 'badge bg-info text-dark' : 'badge bg-secondary';
+                visBadge.textContent = data.isPublic ? 'Public' : 'Unlisted';
+            }
         }
 
         const specBanner = document.getElementById('fcSpectatorBanner');
@@ -724,7 +729,7 @@
                 container.innerHTML = '';
                 const div = document.createElement('div');
                 div.className = 'text-center text-danger py-3 small';
-                div.textContent = `Could not load public contests (${err.message}). Make sure the updated Cloudflare Worker is deployed.`;
+                div.textContent = `Could not load public contests (${err.message}). Make sure the latest cloudflare-worker/worker.js is deployed and D1 has is_public/is_closed columns.`;
                 container.appendChild(div);
             }
         }
@@ -772,7 +777,8 @@
 
         document.getElementById('fcClosePlayerBtn')?.addEventListener('click', stopYoutubePlayer);
 
-        document.getElementById('fcCreateBtn')?.addEventListener('click', async () => {
+        const createBtn = document.getElementById('fcCreateBtn');
+        createBtn?.addEventListener('click', async () => {
             const title = document.getElementById('fcTitleInput')?.value.trim() || '';
             const theme = document.getElementById('fcThemeInput')?.value.trim() || '';
             const votingMode = document.getElementById('fcVotingModeSelect')?.value || 'both';
@@ -784,6 +790,7 @@
                 alert('Please enter a contest title (at least 2 characters).');
                 return;
             }
+            createBtn.disabled = true;
             try {
                 const created = await apiFetch('/fan-contests', {
                     method: 'POST',
@@ -793,6 +800,8 @@
                 await openContest(created.code);
             } catch (err) {
                 alert(`Failed to create contest: ${err.message}`);
+            } finally {
+                createBtn.disabled = false;
             }
         });
 

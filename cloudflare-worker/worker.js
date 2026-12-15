@@ -111,6 +111,64 @@ function safeParseJsonArray(str) {
     }
 }
 
+let fanSchemaPromise = null;
+
+async function ensureFanContestSchema(env) {
+    if (!fanSchemaPromise) {
+        fanSchemaPromise = (async () => {
+            await env.DB.batch([
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS fan_contests (
+                    code TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    theme TEXT NOT NULL DEFAULT '',
+                    host_token_hash TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'submissions',
+                    require_approval INTEGER NOT NULL DEFAULT 1,
+                    voting_mode TEXT NOT NULL DEFAULT 'both',
+                    is_public INTEGER NOT NULL DEFAULT 1,
+                    is_closed INTEGER NOT NULL DEFAULT 0,
+                    results_json TEXT,
+                    created_at INTEGER NOT NULL,
+                    expires_at INTEGER NOT NULL
+                )`),
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS fan_entries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    contest_code TEXT NOT NULL,
+                    country TEXT NOT NULL,
+                    submitter TEXT NOT NULL,
+                    artist TEXT NOT NULL,
+                    song_title TEXT NOT NULL,
+                    genre TEXT NOT NULL DEFAULT 'Pop',
+                    youtube_id TEXT NOT NULL,
+                    voter_token_hash TEXT NOT NULL,
+                    ip_hash TEXT NOT NULL,
+                    approved INTEGER NOT NULL DEFAULT 0,
+                    jury_ballot_json TEXT,
+                    tele_ballot_json TEXT,
+                    voted_at INTEGER,
+                    created_at INTEGER NOT NULL,
+                    UNIQUE(contest_code, country),
+                    UNIQUE(contest_code, youtube_id)
+                )`),
+                env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_fan_entries_contest ON fan_entries(contest_code)')
+            ]);
+
+            const info = await env.DB.prepare('PRAGMA table_info(fan_contests)').all();
+            const cols = new Set((info.results || []).map(r => r.name));
+            if (!cols.has('is_public')) {
+                await env.DB.prepare('ALTER TABLE fan_contests ADD COLUMN is_public INTEGER NOT NULL DEFAULT 1').run();
+            }
+            if (!cols.has('is_closed')) {
+                await env.DB.prepare('ALTER TABLE fan_contests ADD COLUMN is_closed INTEGER NOT NULL DEFAULT 0').run();
+            }
+        })().catch(err => {
+            fanSchemaPromise = null;
+            throw err;
+        });
+    }
+    return fanSchemaPromise;
+}
+
 async function getActiveContest(env, code) {
     const cleanCode = cleanText(code, 12).toUpperCase();
     if (!/^[A-Z0-9]{4,12}$/.test(cleanCode)) return null;
@@ -125,7 +183,7 @@ async function handleListFanContests(env) {
         `SELECT fc.code, fc.title, fc.theme, fc.status, fc.voting_mode, fc.is_closed, fc.created_at, fc.expires_at,
                 (SELECT COUNT(*) FROM fan_entries fe WHERE fe.contest_code = fc.code AND fe.approved = 1) AS entry_count
          FROM fan_contests fc
-         WHERE fc.is_public = 1 AND fc.expires_at > ?
+         WHERE (fc.is_public = 1 OR fc.is_public IS NULL) AND fc.expires_at > ?
          ORDER BY fc.created_at DESC
          LIMIT 50`
     ).bind(now).all();
@@ -275,7 +333,7 @@ async function handleGetFanContest(request, env, code) {
         status: contest.status,
         requireApproval: Boolean(contest.require_approval),
         votingMode: contest.voting_mode,
-        isPublic: Boolean(contest.is_public),
+        isPublic: contest.is_public === null || contest.is_public === undefined ? true : Boolean(contest.is_public),
         isClosed: Boolean(contest.is_closed),
         expiresAt: contest.expires_at,
         isHost,
@@ -676,6 +734,9 @@ export default {
             }
 
             // Fan Contest endpoints (Beta)
+            if (path === '/fan-contests' || path.startsWith('/fan-contests/')) {
+                await ensureFanContestSchema(env);
+            }
             if (request.method === 'GET' && path === '/fan-contests') {
                 return await handleListFanContests(env);
             }
