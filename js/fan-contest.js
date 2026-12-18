@@ -156,7 +156,7 @@
 
             const placeholder = document.createElement('option');
             placeholder.value = '';
-            placeholder.textContent = 'Select a country...';
+            placeholder.textContent = 'Select a country…';
             countrySel.appendChild(placeholder);
 
             allCountries.forEach(name => {
@@ -310,7 +310,7 @@
             pendingList.innerHTML = '';
             pending.forEach(entry => {
                 const row = document.createElement('div');
-                row.className = 'd-flex flex-wrap justify-content-between align-items-center gap-2 p-2 border rounded';
+                row.className = 'd-flex flex-wrap justify-content-between align-items-center gap-2 p-2 rounded fc-pending-row';
 
                 const info = document.createElement('div');
                 info.className = 'small';
@@ -651,15 +651,15 @@
             const titleRow = document.createElement('div');
             titleRow.className = 'd-flex justify-content-between align-items-start gap-2';
 
-            const h6 = document.createElement('h6');
-            h6.className = 'fw-bold m-0';
-            h6.textContent = item.title;
+            const h3 = document.createElement('h3');
+            h3.className = 'h6 fw-bold m-0';
+            h3.textContent = item.title;
 
             const codeBadge = document.createElement('span');
             codeBadge.className = 'badge bg-dark';
             codeBadge.textContent = item.code;
 
-            titleRow.append(h6, codeBadge);
+            titleRow.append(h3, codeBadge);
             top.appendChild(titleRow);
 
             if (item.theme) {

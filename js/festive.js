@@ -103,11 +103,11 @@
         if (!toggleBtn) return;
         const active = document.body.classList.contains('festive-theme');
         toggleBtn.className = active
-            ? 'btn btn-info btn-sm text-white'
-            : 'btn btn-outline-info btn-sm';
+            ? 'btn btn-outline-primary btn-sm'
+            : 'btn btn-outline-secondary btn-sm';
         toggleBtn.innerHTML = active
-            ? '<i class="bi bi-snow2"></i>Winter ON'
-            : '<i class="bi bi-snow2"></i>Winter OFF';
+            ? '<i class="bi bi-snow2" aria-hidden="true"></i>Winter ON'
+            : '<i class="bi bi-snow2" aria-hidden="true"></i>Winter OFF';
     }
 
     function setFestiveEnabled(enabled, persist = true) {
@@ -120,11 +120,9 @@
         else stopSnow();
     }
 
-    // Default ON automatically in December/January unless the user explicitly turned it off
+    // Keep snow/winter/festive visual effects OFF by default unless user explicitly turns them on
     const saved = localStorage.getItem('festiveMode');
-    const month = new Date().getMonth();
-    const isHolidaySeason = month === 11 || month === 0;
-    const initialEnabled = saved ? saved === 'enabled' : isHolidaySeason;
+    const initialEnabled = saved === 'enabled';
 
     setFestiveEnabled(initialEnabled, false);
 

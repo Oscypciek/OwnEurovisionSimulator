@@ -161,7 +161,7 @@
 
         const semiTable = document.createElement('table');
         semiTable.id = 'semiFinalTable';
-        semiTable.className = 'table table-striped';
+        semiTable.className = 'table table-striped eurovision-table';
         semiTable.innerHTML = '<thead><tr><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th></tr></thead><tbody></tbody>';
         left.appendChild(semiTable);
         row.appendChild(left);
@@ -174,7 +174,7 @@
 
         const qualTable = document.createElement('table');
         qualTable.id = 'qualifiedTable';
-        qualTable.className = 'table table-striped';
+        qualTable.className = 'table table-striped eurovision-table';
         qualTable.innerHTML = '<thead><tr><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th></tr></thead><tbody></tbody>';
         right.appendChild(qualTable);
         row.appendChild(right);
@@ -361,11 +361,11 @@
 
         const semi1Div = document.createElement('div');
         semi1Div.className = 'col-md-4';
-        semi1Div.innerHTML = '<h3>1st Semi-Final</h3><table class="table table-striped"><tbody id="semi1DrawnTable"></tbody></table>';
+        semi1Div.innerHTML = '<h3 class="h6 fw-bold mb-2">1st Semi-Final</h3><div class="table-responsive"><table class="table table-striped eurovision-table"><tbody id="semi1DrawnTable"></tbody></table></div>';
 
         const countriesDiv = document.createElement('div');
         countriesDiv.className = 'col-md-4';
-        countriesDiv.innerHTML = '<h3>Countries</h3><table class="table table-striped"><tbody id="allCountriesTable"></tbody></table>';
+        countriesDiv.innerHTML = '<h3 class="h6 fw-bold mb-2">Countries</h3><div class="table-responsive"><table class="table table-striped eurovision-table"><tbody id="allCountriesTable"></tbody></table></div>';
         const allTbody = countriesDiv.querySelector('tbody');
 
         allCountries.forEach(country => {
@@ -384,7 +384,7 @@
 
         const semi2Div = document.createElement('div');
         semi2Div.className = 'col-md-4';
-        semi2Div.innerHTML = '<h3>2nd Semi-Final</h3><table class="table table-striped"><tbody id="semi2DrawnTable"></tbody></table>';
+        semi2Div.innerHTML = '<h3 class="h6 fw-bold mb-2">2nd Semi-Final</h3><div class="table-responsive"><table class="table table-striped eurovision-table"><tbody id="semi2DrawnTable"></tbody></table></div>';
 
         row.append(semi1Div, countriesDiv, semi2Div);
         cardBody.appendChild(row);
@@ -685,7 +685,7 @@
                     nextVoteBtn.disabled = false;
                 });
             } else if (isTelevotingRevealed && !isTelevotingStarted) {
-                votingHeader.textContent = `Preparing Televoting Results... (0/${sortedByJuryPoints.length})`;
+                votingHeader.textContent = `Preparing Televoting Results… (0/${sortedByJuryPoints.length})`;
                 isTelevotingStarted = true;
                 controls.disableSkip();
             } else if (isTelevotingStarted && currentTeleVoteIndex < sortedByJuryPoints.length) {

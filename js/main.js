@@ -67,7 +67,7 @@
         state.currentSemiFinal = 1;
 
         const genreBonuses = ESC.voting.calculateGenreBonus(selectedCountries);
-        resultsDiv.innerHTML = '<div class="text-center my-4"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div><p>Generating results...</p></div>';
+        resultsDiv.innerHTML = '<div class="text-center my-4"><div class="spinner-border" style="color: var(--accent);" role="status"><span class="visually-hidden">Loading…</span></div><p class="text-muted mt-2 mb-0">Generating results…</p></div>';
 
         requestAnimationFrame(() => {
             if (selectedCountries.length > 26) {
@@ -335,26 +335,26 @@
                         </div>
                         <h6>Version 1.5.0 (by u/alexsemilos) <span class="badge bg-warning text-dark">FAN CONTEST MODE (BETA) &amp; FIXES!</span></h6>
                         <ul>
-                            <li style="color:green;"><strong>&lt;NEW FEATURE (BETA)&gt; Community Fan Contest Mode:</strong>
+                            <li><strong>&lt;NEW FEATURE (BETA)&gt; Community Fan Contest Mode:</strong>
                                 <ul>
                                     <li><strong>Real-Song Editions (No Account Needed)</strong> - host or join real-song contests on a dedicated page (<code>fan-contest.html</code>) using a simple 6-character invite code.</li>
                                     <li><strong>YouTube Submissions &amp; Built-In Player</strong> - claim an available country, submit a YouTube song link, listen via embedded player or 1-click full YouTube playlist, and cast official 12–1 ballots.</li>
                                     <li><strong>Host Controls &amp; Recovery Codes</strong> - approve/reject pending entries against trolls, set a custom Host Passcode (or auto-generated code) to recover management access across browsers, and run the final <em>ESC Voting</em> / <em>Final Voting</em> reveal from real votes.</li>
                                 </ul>
                             </li>
-                            <li style="color:green;"><strong>&lt;NEW FEATURE (BETA)&gt; Public Browse List &amp; Spectator Mode:</strong>
+                            <li><strong>&lt;NEW FEATURE (BETA)&gt; Public Browse List &amp; Spectator Mode:</strong>
                                 <ul>
                                     <li><strong>Browse Public Contests</strong> - every public edition appears in the Browse lobby with search and status filters so anyone can jump in.</li>
                                     <li><strong>Closed / Watch Only &amp; Unlisted Options</strong> - lock new entries anytime for private/curated editions while still letting spectators listen to songs and watch results live.</li>
                                 </ul>
                             </li>
-                            <li style="color:blue;"><strong>&lt;UI &amp; NAVIGATION&gt; Entry Mode Picker &amp; Theme Polish:</strong>
+                            <li><strong>&lt;UI &amp; NAVIGATION&gt; Entry Mode Picker &amp; Theme Polish:</strong>
                                 <ul>
                                     <li><strong>Clean Landing Screen</strong> - choose right away between the <em>AI Simulator</em> and the separate <em>Community Fan Contest</em> page, with quick switching anytime.</li>
                                     <li><strong>Dark &amp; Winter Theme Fixes</strong> - fixed panel backgrounds, table striping contrast, and text legibility across light, dark, and winter modes.</li>
                                 </ul>
                             </li>
-                            <li style="color:red;"><strong>&lt;BUG FIXES&gt; Core Simulator Repairs:</strong>
+                            <li><strong>&lt;BUG FIXES&gt; Core Simulator Repairs:</strong>
                                 <ul>
                                     <li><strong>11–26 Country Finals &amp; Tiebreakers</strong> - fixed missing Jury voting in 11–26 country Finals when <em>noJurySemi</em> was selected, and applied official <code>tiebreaker</code> rules consistently across qualifier reveals, live scoreboards, and leaderboard winner saving.</li>
                                     <li><strong>Live Voting Race Conditions</strong> - fixed timer/animation overlaps when clicking <em>Skip to Televote</em> or <em>Reveal All</em> mid-animation, cleared leftover semi-final areas, and updated live televote status text.</li>
@@ -365,25 +365,25 @@
                         <hr>
                         <h6>Version 1.4.0 (by u/alexsemilos) <span class="badge bg-warning text-dark">WINTER COMEBACK &amp; MAJOR OVERHAUL!</span></h6>
                         <ul>
-                            <li style="color:green;"><strong>&lt;NEW FEATURE&gt; Cast Your Own Votes:</strong>
+                            <li><strong>&lt;NEW FEATURE&gt; Cast Your Own Votes:</strong>
                                 <ul>
                                     <li><strong>Play as Any Country or Guest Voter</strong> - pick your own 12–1 points for Jury and/or Televoting (or fill remaining slots automatically using simulator odds).</li>
                                     <li><strong>Live &amp; Semi-Final Integration</strong> - your ballot flows into both Semi-Finals and the Grand Final, including Live Voting reveals.</li>
                                 </ul>
                             </li>
-                            <li style="color:green;"><strong>&lt;NEW FEATURE&gt; Live Auto-Play &amp; Skip Controls:</strong>
+                            <li><strong>&lt;NEW FEATURE&gt; Live Auto-Play &amp; Skip Controls:</strong>
                                 <ul>
                                     <li><strong>Hands-Free Reveals</strong> - watch <em>ESC Voting</em> and <em>Final Voting</em> automatically with Fast (0.7s), Normal (1.3s), or Dramatic (2.3s) pacing.</li>
                                     <li><strong>Skip &amp; Instant Reveal</strong> - jump straight to Televoting, reveal everything at once, or skip Semi-Final countdown timers immediately.</li>
                                 </ul>
                             </li>
-                            <li style="color:green;"><strong>&lt;NEW FEATURE&gt; Contest Recap Card &amp; Social Export:</strong>
+                            <li><strong>&lt;NEW FEATURE&gt; Contest Recap Card &amp; Social Export:</strong>
                                 <ul>
                                     <li><strong>Highlights Summary</strong> - Top 3 podium, Televote Favorite, Jury Darling, Underdog Qualifier, and Shock Non-Qualifier displayed above Final results.</li>
                                     <li><strong>Export Recap PNG</strong> - 1-click screenshot of the recap card ready to share on r/YourOwnESC.</li>
                                 </ul>
                             </li>
-                            <li style="color:green;"><strong>&lt;NEW FEATURE&gt; Rest of the World, Running Order &amp; Presets:</strong>
+                            <li><strong>&lt;NEW FEATURE&gt; Rest of the World, Running Order &amp; Presets:</strong>
                                 <ul>
                                     <li><strong>Rest of the World (ROTW)</strong> - optional televote-only global voter in Semi-Finals and Grand Final.</li>
                                     <li><strong>Running Order Simulation</strong> - optional 1st/2nd half slot draw with subtle Eurovision slot bias and <code>#RO</code> badges in tables and CSV export.</li>
@@ -391,13 +391,13 @@
                                     <li><strong>Session Auto-Save</strong> - automatically saves your setup in <code>localStorage</code> with a 1-click Restore banner after refresh.</li>
                                 </ul>
                             </li>
-                            <li style="color:blue;"><strong>&lt;UI &amp; SEASONAL POLISH&gt; Tasteful Winter Theme &amp; Dark Mode Fixes:</strong>
+                            <li><strong>&lt;UI &amp; SEASONAL POLISH&gt; Tasteful Winter Theme &amp; Dark Mode Fixes:</strong>
                                 <ul>
                                     <li><strong>Winter Mode Toggle</strong> - gentle snowfall, calm top lights, and frosty gold accents (auto-on in Dec/Jan, toggleable anytime).</li>
                                     <li><strong>Dark Mode &amp; Leaderboard UX</strong> - fixed dark modal/card text contrast, Bootstrap 5 spacing, and automatic scrolling when opening the Global Leaderboard.</li>
                                 </ul>
                             </li>
-                            <li style="color:red;"><strong>&lt;CRITICAL BUG FIXES&gt; Under-the-Hood Repairs:</strong>
+                            <li><strong>&lt;CRITICAL BUG FIXES&gt; Under-the-Hood Repairs:</strong>
                                 <ul>
                                     <li><strong>Genre &amp; Scenography Likeability Fixed</strong> - fixed broken state lookup (previously shadowed by DOM IDs) and corrected the inverted odds formula so 5 (Most Liked) genuinely improves odds.</li>
                                     <li><strong>Semi-Final Tables &amp; SF2 Transition</strong> - fixed misaligned Semi-Final result columns and removed the bug that deleted Semi-Final 2 when clicking <em>Proceed to Semi-Final 2</em>.</li>
@@ -405,7 +405,7 @@
                                     <li><strong>Custom Contestants &amp; Live Voting</strong> - removed duplicate <code>#customContestants</code> ID, fixed flag index drift, locked double-clicks during animations, and isolated dynamic scoreboard queries.</li>
                                 </ul>
                             </li>
-                            <li style="color:#666;"><strong>&lt;CODE QUALITY &amp; SECURITY&gt; Modular Architecture &amp; GitHub Pages Ready:</strong>
+                            <li class="text-muted"><strong>&lt;CODE QUALITY &amp; SECURITY&gt; Modular Architecture &amp; GitHub Pages Ready:</strong>
                                 <ul>
                                     <li>Split the 5,300-line monolith into clean <code>css/</code> and <code>js/</code> modules without changing the layout, removed dead code from <code>data.json</code>, escaped dynamic HTML against XSS, and replaced heavy Firestore collection scans with a lightweight Cloudflare Workers + D1 leaderboard backend.</li>
                                 </ul>

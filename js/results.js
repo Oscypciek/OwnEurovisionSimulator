@@ -178,7 +178,7 @@
         const isDark = document.body.classList.contains('dark-mode');
         try {
             const canvas = await html2canvas(targetEl, {
-                backgroundColor: isDark ? '#1e1e1e' : '#ffffff',
+                backgroundColor: isDark ? '#131311' : '#F7F6F2',
                 scale: 2
             });
             canvas.toBlob(blob => {
@@ -237,12 +237,12 @@
         header.className = 'd-flex flex-wrap justify-content-between align-items-center gap-2';
         const title = document.createElement('h3');
         title.className = 'm-0 results-headline';
-        title.textContent = '🏆 Contest Recap & Highlights';
+        title.textContent = 'Contest Recap & Highlights';
 
         const exportBtn = document.createElement('button');
         exportBtn.type = 'button';
-        exportBtn.className = 'btn btn-outline-primary btn-sm';
-        exportBtn.innerHTML = '<i class="bi bi-image me-1"></i>Export Recap PNG';
+        exportBtn.className = 'btn btn-outline-secondary btn-sm';
+        exportBtn.innerHTML = '<i class="bi bi-image" aria-hidden="true"></i>Export Recap PNG';
         exportBtn.addEventListener('click', () => exportElementAsPng(card, 'eurovision_recap'));
         header.append(title, exportBtn);
         card.appendChild(header);
@@ -250,7 +250,7 @@
         const grid = document.createElement('div');
         grid.className = 'recap-grid';
 
-        const medals = ['🥇 Winner', '🥈 2nd Place', '🥉 3rd Place'];
+        const medals = ['Winner · 1st', 'Runner-Up · 2nd', 'Third Place · 3rd'];
         sortedCountryNames.slice(0, 3).forEach((country, idx) => {
             const r = results[country];
             const total = r.juryTotal + r.teleTotal;
@@ -277,7 +277,7 @@
         if (bestTeleDiff.name) {
             const r = results[bestTeleDiff.name];
             grid.appendChild(buildRecapTile(
-                '📺 Televote Favorite',
+                'Televote Favorite',
                 bestTeleDiff.name,
                 `${bestTeleDiff.name} (+${bestTeleDiff.diff} vs Jury)`,
                 `Tele: ${r.teleTotal} pts · Jury: ${r.juryTotal} pts`
@@ -287,7 +287,7 @@
         if (bestJuryDiff.name) {
             const r = results[bestJuryDiff.name];
             grid.appendChild(buildRecapTile(
-                '🎵 Jury Darling',
+                'Jury Darling',
                 bestJuryDiff.name,
                 `${bestJuryDiff.name} (+${bestJuryDiff.diff} vs Tele)`,
                 `Jury: ${r.juryTotal} pts · Tele: ${r.teleTotal} pts`
@@ -312,7 +312,7 @@
                     return cAvg > bAvg ? cur : best;
                 });
                 grid.appendChild(buildRecapTile(
-                    '🌟 Underdog Qualifier',
+                    'Underdog Qualifier',
                     underdogQ[0],
                     underdogQ[0],
                     `Qualified with ${underdogQ[1].juryTotal + underdogQ[1].teleTotal} SF pts`
@@ -326,7 +326,7 @@
                     return cAvg < bAvg ? cur : best;
                 });
                 grid.appendChild(buildRecapTile(
-                    '😱 Shock Non-Qualifier',
+                    'Shock Non-Qualifier',
                     shockNQ[0],
                     shockNQ[0],
                     `Eliminated with ${shockNQ[1].juryTotal + shockNQ[1].teleTotal} SF pts`
@@ -364,7 +364,7 @@
         tableWrap.className = 'table-responsive';
         const table = document.createElement('table');
         table.className = 'table table-striped eurovision-table';
-        table.innerHTML = '<thead><tr><th>Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th>Scenography</th><th>Jury Points</th><th>Tele Points</th><th>Total Points</th><th>Jury Placement</th><th>Tele Placement</th></tr></thead><tbody></tbody>';
+        table.innerHTML = '<thead><tr><th class="text-center">Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th>Scenography</th><th class="points">Jury</th><th class="points">Tele</th><th class="points">Total</th><th class="placement">Jury Pos.</th><th class="placement">Tele Pos.</th></tr></thead><tbody></tbody>';
 
         const tbody = table.tBodies[0];
         const rowTpl = document.getElementById('tpl-result-row');
@@ -430,9 +430,9 @@
         table.className = 'table table-striped eurovision-table';
 
         if (isCurrent) {
-            table.innerHTML = '<thead><tr><th>Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th>Scenography</th><th>Jury Points</th><th>Tele Points</th><th>Total Points</th><th>Jury Placement</th><th>Tele Placement</th></tr></thead><tbody></tbody>';
+            table.innerHTML = '<thead><tr><th class="text-center">Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th>Scenography</th><th class="points">Jury</th><th class="points">Tele</th><th class="points">Total</th><th class="placement">Jury Pos.</th><th class="placement">Tele Pos.</th></tr></thead><tbody></tbody>';
         } else {
-            table.innerHTML = '<thead><tr><th>Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th>Scenography</th><th>Tele Points</th></tr></thead><tbody></tbody>';
+            table.innerHTML = '<thead><tr><th class="text-center">Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th>Scenography</th><th class="points">Tele Points</th></tr></thead><tbody></tbody>';
         }
 
         const tbody = table.tBodies[0];

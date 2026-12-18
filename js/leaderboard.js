@@ -267,13 +267,12 @@
         const tbody = document.createElement('tbody');
         rows.forEach(({ country, count, rate }, i) => {
             const tr = document.createElement('tr');
-            const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '';
 
             const tdRank = document.createElement('td');
             const strongRank = document.createElement('strong');
             strongRank.textContent = String(i + 1);
+            tdRank.className = 'rank-col';
             tdRank.appendChild(strongRank);
-            if (medal) tdRank.appendChild(document.createTextNode(' ' + medal));
 
             const tdCountry = document.createElement('td');
             tdCountry.appendChild(utils.makeFlagSpan(country, 'me-2'));
@@ -476,10 +475,10 @@
         const row = document.createElement('div');
         row.id = 'secretLeaderboardRow';
         row.className = 'row mb-4';
-        row.innerHTML = `<div class="col-12"><div class="card settings-card" style="border: 2px solid #ff6600;"><div class="card-body">
+        row.innerHTML = `<div class="col-12"><div class="card settings-card" style="border-color: var(--gold-border);"><div class="card-body">
             <div class="d-flex justify-content-between align-items-center">
-                <h2 style="margin:0;color:#ff6600;">&#128293; SECRET STATS</h2>
-                <button id="closeSecretLB" type="button" class="btn btn-outline-danger btn-sm">&#10005; Hide</button>
+                <h2 class="h5 m-0 fw-bold" style="color: var(--gold);">Secret Stats</h2>
+                <button id="closeSecretLB" type="button" class="btn btn-outline-danger btn-sm">Hide</button>
             </div>
             <small class="text-muted">Hidden leaderboard statistics &#8212; top countries by various metrics</small>
             <div id="secretStatsNav" class="mt-2 mb-3"></div>

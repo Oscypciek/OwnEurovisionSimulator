@@ -119,18 +119,27 @@
         localStorage.setItem('esc_session_id', 'sess_' + Math.random().toString(36).slice(2, 11));
     }
 
-    // Dark mode toggle
+    // Dark mode toggle (Warm Native Dark Mode default unless user explicitly chose light)
     const toggleButton = document.getElementById('toggleDarkMode');
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
     function updateToggleButton() {
+        const isDark = document.body.classList.contains('dark-mode');
+        if (themeMeta) {
+            themeMeta.setAttribute('content', isDark ? '#131311' : '#F7F6F2');
+        }
+        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
         if (!toggleButton) return;
-        if (document.body.classList.contains('dark-mode')) {
-            toggleButton.innerHTML = '<i class="bi bi-sun-fill"></i>Light mode';
+        if (isDark) {
+            toggleButton.innerHTML = '<i class="bi bi-sun-fill" aria-hidden="true"></i>Light mode';
         } else {
-            toggleButton.innerHTML = '<i class="bi bi-moon-stars-fill"></i>Dark mode';
+            toggleButton.innerHTML = '<i class="bi bi-moon-stars-fill" aria-hidden="true"></i>Dark mode';
         }
     }
 
-    if (localStorage.getItem('darkMode') === 'enabled') {
+    const savedDarkMode = localStorage.getItem('darkMode');
+    if (savedDarkMode === 'disabled') {
+        document.body.classList.remove('dark-mode');
+    } else {
         document.body.classList.add('dark-mode');
     }
     updateToggleButton();
