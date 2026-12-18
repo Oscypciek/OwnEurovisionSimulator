@@ -90,7 +90,8 @@
                 simulateButton.disabled = false;
                 simulateSemiDrawButton.disabled = false;
 
-                document.querySelector('.settings-card').style.display = 'none';
+                const settingsCard = document.querySelector('#settingsRow .settings-card');
+                if (settingsCard) settingsCard.style.display = 'none';
                 resultsDiv.innerHTML = '';
             } else {
                 const contestResults = ESC.voting.generateVotingResults(selectedCountries, null, genreBonuses);
@@ -232,7 +233,8 @@
         semiFinal2Button.classList.remove('btn-pink');
         ESC.results.refreshExportButtons();
 
-        document.querySelector('.settings-card').style.display = 'block';
+        const settingsCard = document.querySelector('#settingsRow .settings-card');
+        if (settingsCard) settingsCard.style.display = 'block';
 
         const loadBtn = document.getElementById('loadParticipantsButton');
         if (loadBtn) loadBtn.style.display = '';

@@ -555,7 +555,7 @@
     });
 
     // Auto-save listener across settings panel
-    const settingsCard = document.querySelector('.settings-card');
+    const settingsCard = document.querySelector('#settingsRow .settings-card');
     if (settingsCard) {
         settingsCard.addEventListener('change', scheduleAutosave);
         settingsCard.addEventListener('input', (e) => {

@@ -116,7 +116,7 @@
     }
 
     function hideSettingsShowSimulation() {
-        const settingsCard = document.querySelector('.settings-card');
+        const settingsCard = document.querySelector('#settingsRow .settings-card');
         if (settingsCard) settingsCard.style.display = 'none';
 
         const resultsDiv = document.getElementById('results');
@@ -391,7 +391,7 @@
         card.appendChild(cardBody);
         drawSimulationDiv.appendChild(card);
 
-        const settingsCard = document.querySelector('.settings-card');
+        const settingsCard = document.querySelector('#settingsRow .settings-card');
         if (settingsCard) {
             settingsCard.insertAdjacentElement('afterend', drawSimulationDiv);
         } else {
