@@ -1,8 +1,0 @@
-name = "eurovision-leaderboard"
-main = "worker.js"
-compatibility_date = "2026-01-01"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "eurovision-leaderboard-db"
-database_id = "PASTE_YOUR_D1_DATABASE_ID_HERE"
