@@ -58,3 +58,17 @@ CREATE TABLE IF NOT EXISTS fan_entries (
 );
 
 CREATE INDEX IF NOT EXISTS idx_fan_entries_contest ON fan_entries(contest_code);
+
+CREATE TABLE IF NOT EXISTS poll_votes (
+    poll_id TEXT,
+    option_key TEXT,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (poll_id, option_key)
+);
+
+CREATE TABLE IF NOT EXISTS poll_voters (
+    poll_id TEXT,
+    ip_hash TEXT,
+    voted_at INTEGER NOT NULL,
+    PRIMARY KEY (poll_id, ip_hash)
+);

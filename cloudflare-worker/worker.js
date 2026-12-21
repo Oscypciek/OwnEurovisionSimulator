@@ -17,6 +17,10 @@ const CONTEST_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 const MAX_CONTEST_ENTRIES = 40;
 const MAX_IP_ENTRIES_PER_CONTEST = 2;
 
+const ACCOUNTS_POLL_ID = 'accounts_v1';
+const ACCOUNTS_POLL_VOTE_OPTIONS = ['accounts_full', 'cloud_only', 'sim_features'];
+const ACCOUNTS_POLL_ALLOWED_OPTIONS = new Set([...ACCOUNTS_POLL_VOTE_OPTIONS, 'results_only']);
+
 const CORS_HEADERS = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -731,6 +735,114 @@ async function handleSubmit(request, env, ctx) {
     return jsonResponse({ ok: true });
 }
 
+let pollSchemaPromise = null;
+
+async function ensurePollSchema(env) {
+    if (!pollSchemaPromise) {
+        pollSchemaPromise = (async () => {
+            await env.DB.batch([
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS poll_votes (
+                    poll_id TEXT,
+                    option_key TEXT,
+                    count INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (poll_id, option_key)
+                )`),
+                env.DB.prepare(`CREATE TABLE IF NOT EXISTS poll_voters (
+                    poll_id TEXT,
+                    ip_hash TEXT,
+                    voted_at INTEGER NOT NULL,
+                    PRIMARY KEY (poll_id, ip_hash)
+                )`)
+            ]);
+        })().catch(err => {
+            pollSchemaPromise = null;
+            throw err;
+        });
+    }
+    return pollSchemaPromise;
+}
+
+async function getAccountsPollSummary(env) {
+    const res = await env.DB.prepare(
+        'SELECT option_key, count FROM poll_votes WHERE poll_id = ?'
+    ).bind(ACCOUNTS_POLL_ID).all();
+
+    const counts = {};
+    for (const opt of ACCOUNTS_POLL_VOTE_OPTIONS) {
+        counts[opt] = 0;
+    }
+
+    let total = 0;
+    for (const row of res.results || []) {
+        const key = row.option_key;
+        const val = Number(row.count || 0);
+        if (Object.prototype.hasOwnProperty.call(counts, key)) {
+            counts[key] = val;
+            total += val;
+        }
+    }
+
+    return { total, counts };
+}
+
+async function handleGetAccountsPoll(env) {
+    const summary = await getAccountsPollSummary(env);
+    return jsonResponse(summary);
+}
+
+async function handlePostAccountsPoll(request, env) {
+    let body;
+    try {
+        body = await request.json();
+    } catch {
+        return jsonResponse({ error: 'Invalid JSON body' }, 400);
+    }
+
+    const option = typeof body?.option === 'string' ? body.option.trim() : '';
+    if (!ACCOUNTS_POLL_ALLOWED_OPTIONS.has(option)) {
+        return jsonResponse({ error: 'Invalid poll option' }, 400);
+    }
+
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const ipHash = await hashIp(ip);
+
+    if (option === 'results_only') {
+        const summary = await getAccountsPollSummary(env);
+        return jsonResponse(summary);
+    }
+
+    const existing = await env.DB.prepare(
+        'SELECT voted_at FROM poll_voters WHERE poll_id = ? AND ip_hash = ?'
+    ).bind(ACCOUNTS_POLL_ID, ipHash).first();
+
+    if (existing) {
+        const summary = await getAccountsPollSummary(env);
+        return jsonResponse({ error: 'Already voted', ...summary }, 409);
+    }
+
+    const now = Date.now();
+    try {
+        await env.DB.batch([
+            env.DB.prepare(
+                'INSERT INTO poll_voters (poll_id, ip_hash, voted_at) VALUES (?, ?, ?)'
+            ).bind(ACCOUNTS_POLL_ID, ipHash, now),
+            env.DB.prepare(
+                'INSERT INTO poll_votes (poll_id, option_key, count) VALUES (?, ?, 1) ON CONFLICT(poll_id, option_key) DO UPDATE SET count = count + 1'
+            ).bind(ACCOUNTS_POLL_ID, option)
+        ]);
+    } catch (err) {
+        const msg = String(err?.message || '');
+        if (msg.includes('UNIQUE') || msg.includes('PRIMARY KEY')) {
+            const summary = await getAccountsPollSummary(env);
+            return jsonResponse({ error: 'Already voted', ...summary }, 409);
+        }
+        throw err;
+    }
+
+    const summary = await getAccountsPollSummary(env);
+    return jsonResponse({ ok: true, ...summary });
+}
+
 export default {
     async fetch(request, env, ctx) {
         if (request.method === 'OPTIONS') {
@@ -749,6 +861,17 @@ export default {
             }
             if (request.method === 'POST' && path === '/submit') {
                 return await handleSubmit(request, env, ctx);
+            }
+
+            // Community Poll endpoints
+            if (path === '/poll/accounts') {
+                await ensurePollSchema(env);
+                if (request.method === 'GET') {
+                    return await handleGetAccountsPoll(env);
+                }
+                if (request.method === 'POST') {
+                    return await handlePostAccountsPoll(request, env);
+                }
             }
 
             // Fan Contest endpoints (Beta)

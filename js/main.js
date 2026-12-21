@@ -464,4 +464,254 @@
 
     // Bootstrap app data
     ESC.loadData();
+
+    // One-time Community Poll Modal (Optional Accounts)
+    (() => {
+        const POLL_DONE_KEY = 'esc_poll_accounts_v1_done';
+        const POLL_DELAY_MS = 1500;
+        const POLL_OPTIONS = [
+            { key: 'accounts_full', label: "Yes — I'd use accounts for cloud saves & sharing editions" },
+            { key: 'cloud_only', label: "Only care about cloud saves (don't care about publishing)" },
+            { key: 'sim_features', label: 'No need — focus on simulator features (jury/tele split in semis, etc.)' }
+        ];
+
+        const pollModalEl = document.getElementById('accountsPollModal');
+        const optionsContainer = document.getElementById('accountsPollOptions');
+        const resultsContainer = document.getElementById('accountsPollResults');
+        const statusEl = document.getElementById('accountsPollStatus');
+        const dismissBtn = document.getElementById('accountsPollDismissBtn');
+        const footnoteEl = document.getElementById('accountsPollFootnote');
+        if (!pollModalEl || !optionsContainer || !resultsContainer) return;
+
+        function safeGetStorage(key) {
+            try {
+                return localStorage.getItem(key);
+            } catch {
+                return null;
+            }
+        }
+
+        function safeSetStorage(key, value) {
+            try {
+                localStorage.setItem(key, value);
+            } catch {
+                // Ignore storage quota / privacy mode errors
+            }
+        }
+
+        function getPollApiUrl() {
+            const base = String(ESC.API_BASE_URL || 'https://eurovision-leaderboard.tvgunwo69.workers.dev').trim().replace(/\/+$/, '');
+            return `${base}/poll/accounts`;
+        }
+
+        function setStatus(message, variant = 'info') {
+            if (!statusEl) return;
+            if (!message) {
+                statusEl.style.display = 'none';
+                statusEl.textContent = '';
+                statusEl.className = 'poll-status';
+                return;
+            }
+            statusEl.className = `poll-status poll-status--${variant}`;
+            statusEl.textContent = message;
+            statusEl.style.display = '';
+        }
+
+        function renderPollResults(data, selectedOption) {
+            const counts = (data && typeof data.counts === 'object' && data.counts) ? data.counts : {};
+            const rows = POLL_OPTIONS.map(opt => ({
+                key: opt.key,
+                label: opt.label,
+                count: Math.max(0, Number(counts[opt.key] || 0))
+            }));
+            const computedTotal = rows.reduce((sum, r) => sum + r.count, 0);
+            const total = Number.isFinite(Number(data?.total)) ? Math.max(computedTotal, Number(data.total)) : computedTotal;
+            const maxCount = rows.reduce((max, r) => Math.max(max, r.count), 0);
+
+            optionsContainer.style.display = 'none';
+            resultsContainer.innerHTML = '';
+
+            const list = document.createElement('div');
+            list.className = 'poll-results-list';
+
+            const fillEls = [];
+
+            rows.forEach(row => {
+                const pct = total > 0 ? Math.round((row.count / total) * 100) : 0;
+                const isSelected = selectedOption && selectedOption !== 'results_only' && selectedOption === row.key;
+                const isLeading = maxCount > 0 && row.count === maxCount;
+
+                const item = document.createElement('div');
+                item.className = 'poll-result-item'
+                    + (isSelected ? ' poll-result-item--selected' : '')
+                    + (isLeading ? ' poll-result-item--leading' : '');
+
+                const header = document.createElement('div');
+                header.className = 'poll-result-header';
+
+                const labelSpan = document.createElement('span');
+                labelSpan.className = 'poll-result-label';
+                labelSpan.textContent = row.label;
+
+                if (isSelected) {
+                    const badge = document.createElement('span');
+                    badge.className = 'poll-result-badge';
+                    badge.textContent = 'Your vote';
+                    labelSpan.appendChild(badge);
+                }
+
+                const meta = document.createElement('span');
+                meta.className = 'poll-result-meta';
+
+                const pctSpan = document.createElement('span');
+                pctSpan.className = 'poll-result-pct';
+                pctSpan.textContent = `${pct}%`;
+
+                const countSpan = document.createElement('span');
+                countSpan.className = 'poll-result-count';
+                countSpan.textContent = row.count === 1 ? '1 vote' : `${row.count.toLocaleString()} votes`;
+
+                meta.append(pctSpan, countSpan);
+                header.append(labelSpan, meta);
+
+                const track = document.createElement('div');
+                track.className = 'poll-bar-track';
+                track.setAttribute('role', 'progressbar');
+                track.setAttribute('aria-valuenow', String(pct));
+                track.setAttribute('aria-valuemin', '0');
+                track.setAttribute('aria-valuemax', '100');
+                track.setAttribute('aria-label', `${row.label}: ${pct}%`);
+
+                const fill = document.createElement('div');
+                fill.className = 'poll-bar-fill';
+                fill.dataset.targetWidth = `${pct}%`;
+                track.appendChild(fill);
+                fillEls.push(fill);
+
+                item.append(header, track);
+                list.appendChild(item);
+            });
+
+            const totalRow = document.createElement('div');
+            totalRow.className = 'poll-results-total';
+            const totalLabel = document.createElement('span');
+            totalLabel.textContent = total === 0 ? 'No votes recorded yet' : 'Total community votes';
+            const totalStrong = document.createElement('strong');
+            totalStrong.textContent = total === 1 ? '1 vote' : `${total.toLocaleString()} votes`;
+            totalRow.append(totalLabel, totalStrong);
+
+            resultsContainer.append(list, totalRow);
+            resultsContainer.style.display = '';
+
+            if (dismissBtn) dismissBtn.textContent = 'Close';
+
+            requestAnimationFrame(() => {
+                fillEls.forEach(fill => {
+                    fill.style.width = fill.dataset.targetWidth || '0%';
+                });
+            });
+        }
+
+        let isSubmitting = false;
+
+        function setButtonsLoading(clickedBtn, loading) {
+            const buttons = optionsContainer.querySelectorAll('[data-poll-option]');
+            buttons.forEach(btn => {
+                btn.disabled = loading;
+                btn.classList.toggle('is-loading', loading && btn === clickedBtn);
+                const arrow = btn.querySelector('.poll-option-arrow');
+                if (arrow) {
+                    if (loading && btn === clickedBtn) {
+                        arrow.className = 'spinner-border spinner-border-sm poll-option-arrow';
+                    } else {
+                        arrow.className = 'bi bi-chevron-right poll-option-arrow';
+                    }
+                }
+            });
+        }
+
+        optionsContainer.addEventListener('click', async (event) => {
+            const btn = event.target.closest('[data-poll-option]');
+            if (!btn || isSubmitting) return;
+            const option = btn.dataset.pollOption;
+            if (!option) return;
+
+            isSubmitting = true;
+            setStatus('');
+            setButtonsLoading(btn, true);
+
+            try {
+                const resp = await fetch(getPollApiUrl(), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ option })
+                });
+
+                const data = await resp.json().catch(() => null);
+
+                if (resp.ok && data && typeof data.counts === 'object') {
+                    safeSetStorage(POLL_DONE_KEY, 'voted');
+                    if (option === 'results_only') {
+                        setStatus('Showing current community poll results.', 'info');
+                        if (footnoteEl) footnoteEl.textContent = 'Live results · Thank you for checking in';
+                    } else {
+                        setStatus('Thanks for voting! Here is where the community stands.', 'info');
+                        if (footnoteEl) footnoteEl.textContent = 'Vote recorded · Thank you for the feedback';
+                    }
+                    renderPollResults(data, option);
+                    return;
+                }
+
+                if (resp.status === 409 && data && typeof data.counts === 'object') {
+                    safeSetStorage(POLL_DONE_KEY, 'voted');
+                    setStatus('A vote was already recorded from your network — here are the current results.', 'warn');
+                    if (footnoteEl) footnoteEl.textContent = '1 vote per visitor · Live results';
+                    renderPollResults(data, null);
+                    return;
+                }
+
+                throw new Error(data?.error || `HTTP ${resp.status}`);
+            } catch (err) {
+                console.warn('Community poll submission failed:', err);
+                setStatus('Could not reach the poll server right now. Please try again in a moment.', 'error');
+                setButtonsLoading(null, false);
+                isSubmitting = false;
+            }
+        });
+
+        function markDismissedIfNotVoted() {
+            if (!safeGetStorage(POLL_DONE_KEY)) {
+                safeSetStorage(POLL_DONE_KEY, 'dismissed');
+            }
+        }
+
+        pollModalEl.querySelectorAll('[data-bs-dismiss="modal"]').forEach(btn => {
+            btn.addEventListener('click', markDismissedIfNotVoted);
+        });
+        pollModalEl.addEventListener('hidden.bs.modal', markDismissedIfNotVoted);
+
+        function showPollModal() {
+            if (safeGetStorage(POLL_DONE_KEY)) return;
+            if (document.querySelector('.modal.show')) return;
+            openDynamicModal('accountsPollModal');
+        }
+
+        function schedulePollModal() {
+            if (safeGetStorage(POLL_DONE_KEY)) return;
+            setTimeout(showPollModal, POLL_DELAY_MS);
+        }
+
+        window.addEventListener('load', () => {
+            if (safeGetStorage(POLL_DONE_KEY)) return;
+
+            const welcomeEl = document.getElementById('welcomeModal');
+            const isFirstVisit = Boolean(welcomeEl && typeof bootstrap !== 'undefined' && !safeGetStorage('welcomeModalShown'));
+            if (isFirstVisit) {
+                welcomeEl.addEventListener('hidden.bs.modal', schedulePollModal, { once: true });
+                return;
+            }
+
+            schedulePollModal();
+        });
+    })();
 })();
