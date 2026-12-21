@@ -801,6 +801,22 @@ export function simulateDynamicESCVoting(finalResults) {
     const pruneTableHeader = (tableId) => {
         const headerRow = boardWrapper.querySelector(`#${tableId} thead tr`);
         if (!headerRow) return;
+        // Tag header columns by fixed template index before pruning optional metadata columns
+        const headerClasses = [
+            'col-rank',
+            'col-country',
+            'col-song',
+            'col-artist',
+            'col-lang',
+            'col-genre',
+            'col-vote',
+            'col-jury',
+            'col-tele',
+            'col-total'
+        ];
+        headerClasses.forEach((cls, idx) => {
+            headerRow.cells[idx]?.classList.add(cls);
+        });
         // Fixed template column indices: 2 = Song Title, 3 = Artist, 4 = Language
         if (!hasLang) headerRow.cells[4]?.remove();
         if (!hasArtist) headerRow.cells[3]?.remove();
