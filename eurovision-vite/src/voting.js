@@ -449,15 +449,22 @@ export function runContest(countries, genreBonuses) {
     }
 
     const autoQualifiers = countries.filter(c => c.isAQ).slice(0, 10);
-    const remainingCountries = countries.filter(c => !c.isAQ);
+    const aqNames = new Set(autoQualifiers.map(c => c.name));
+    const remainingCountries = countries.filter(c => !aqNames.has(c.name));
 
     const shuffledCountries = utils.shuffleArray(remainingCountries);
     const splitIdx = Math.ceil(shuffledCountries.length / 2);
     const semiFinal1Countries = shuffledCountries.slice(0, splitIdx);
     const semiFinal2Countries = shuffledCountries.slice(splitIdx);
 
-    const semiFinal1 = generateVotingResults(semiFinal1Countries, null, genreBonuses, { isSemiFinal: true });
-    const semiFinal2 = generateVotingResults(semiFinal2Countries, null, genreBonuses, { isSemiFinal: true });
+    // Split Auto-Qualifiers evenly to vote in Semi-Final 1 and Semi-Final 2 without competing (isCompeting: false)
+    const shuffledAQs = utils.shuffleArray(autoQualifiers);
+    const aqSplitIdx = Math.ceil(shuffledAQs.length / 2);
+    const semiFinal1Voters = [...semiFinal1Countries, ...shuffledAQs.slice(0, aqSplitIdx)];
+    const semiFinal2Voters = [...semiFinal2Countries, ...shuffledAQs.slice(aqSplitIdx)];
+
+    const semiFinal1 = generateVotingResults(semiFinal1Countries, semiFinal1Voters, genreBonuses, { isSemiFinal: true });
+    const semiFinal2 = generateVotingResults(semiFinal2Countries, semiFinal2Voters, genreBonuses, { isSemiFinal: true });
 
     const qualifiersPerSemi = 10;
     const semiFinal1Qualifiers = getQualifiers(semiFinal1.results, qualifiersPerSemi);

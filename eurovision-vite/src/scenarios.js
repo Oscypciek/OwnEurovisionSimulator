@@ -5,17 +5,35 @@ import {
     updateScenographyLikeabilityUI,
     applyCountryFilter,
     updateAQCheckboxStatus,
+    syncAutoQualifiersState,
     randomizeGenres,
     randomizeScenographies,
     setAutosaveScheduler
 } from './contestants.js';
 
+const COUNTRY_ALIASES = {
+    uk: 'United Kingdom',
+    'great britain': 'United Kingdom',
+    'czech republic': 'Czechia',
+    'bosnia and herzegovina': 'Bosnia & Herz.',
+    'the netherlands': 'Netherlands',
+    usa: 'United States'
+};
+
 function findCheckboxByCountryName(name) {
+    const raw = String(name || '').trim();
+    if (!raw) return null;
+    const normalized = COUNTRY_ALIASES[raw.toLowerCase()] || raw;
+    const lower = normalized.toLowerCase();
     const checkboxes = document.querySelectorAll('.selection-table .country-checkbox');
+    let caseInsensitiveMatch = null;
     for (const cb of checkboxes) {
-        if (cb.value === name) return cb;
+        if (cb.value === normalized) return cb;
+        if (!caseInsensitiveMatch && cb.value.toLowerCase() === lower) {
+            caseInsensitiveMatch = cb;
+        }
     }
-    return null;
+    return caseInsensitiveMatch;
 }
 
 const AUTOSAVE_KEY = 'esc_autosave_v1';
@@ -114,8 +132,10 @@ export function applyScenarioData(scenario) {
     // 1. Clear current selections and song metadata
     document.querySelectorAll('.country-checkbox, .aq-checkbox').forEach(cb => { cb.checked = false; });
     document.querySelectorAll('.jury-odds-input, .tele-odds-input').forEach(input => { input.value = 100; });
-    document.querySelectorAll('.genre-select').forEach(select => { select.selectedIndex = 0; });
-    document.querySelectorAll('.scenography-select').forEach(select => { select.selectedIndex = 0; });
+    document.querySelectorAll('.genre-select').forEach(select => { select.dataset.userEdited = '0'; });
+    document.querySelectorAll('.scenography-select').forEach(select => { select.dataset.userEdited = '0'; });
+    randomizeGenres();
+    randomizeScenographies();
     document.querySelectorAll('.song-title-input, .artist-name-input').forEach(input => { input.value = ''; });
     document.querySelectorAll('.language-select').forEach(select => { select.selectedIndex = 0; });
 
@@ -184,10 +204,16 @@ export function applyScenarioData(scenario) {
         if (teleInput && countryData.teleOdds !== undefined) teleInput.value = countryData.teleOdds;
 
         const genreSel = td.querySelector('.genre-select');
-        if (genreSel && countryData.genre) genreSel.value = countryData.genre;
+        if (genreSel && countryData.genre) {
+            genreSel.value = countryData.genre;
+            genreSel.dataset.userEdited = '1';
+        }
 
         const scenoSel = td.querySelector('.scenography-select');
-        if (scenoSel && countryData.scenography) scenoSel.value = countryData.scenography;
+        if (scenoSel && countryData.scenography) {
+            scenoSel.value = countryData.scenography;
+            scenoSel.dataset.userEdited = '1';
+        }
 
         const songInput = td.querySelector('.song-title-input');
         if (songInput && countryData.songTitle) songInput.value = countryData.songTitle;
@@ -454,6 +480,8 @@ export function initScenarios() {
             totalSelected++;
         }
 
+        randomizeGenres({ onlyUnedited: true });
+        randomizeScenographies({ onlyUnedited: true });
         updateAQCheckboxStatus();
         let currentAQCount = document.querySelectorAll('.selection-table .aq-checkbox:checked').length;
         let newlyMarkedAQ = 0;
@@ -473,6 +501,7 @@ export function initScenarios() {
                 }
             }
         });
+        syncAutoQualifiersState();
         scheduleAutosave();
 
         let msg = '';
@@ -537,8 +566,8 @@ export function initScenarios() {
         }
 
         document.getElementById('randomizeButton')?.click();
-        randomizeGenres();
-        randomizeScenographies();
+        randomizeGenres({ onlyUnedited: true });
+        randomizeScenographies({ onlyUnedited: true });
         updateAQCheckboxStatus();
 
         aqCheckboxes.forEach(cb => {
@@ -548,6 +577,7 @@ export function initScenarios() {
                 aqCb.checked = true;
             }
         });
+        syncAutoQualifiersState();
         scheduleAutosave();
     });
 
@@ -564,8 +594,8 @@ export function initScenarios() {
         utils.shuffleArray(currentCheckboxes).slice(0, target).forEach(cb => { cb.checked = true; });
 
         document.getElementById('randomizeButton')?.click();
-        randomizeGenres();
-        randomizeScenographies();
+        randomizeGenres({ onlyUnedited: true });
+        randomizeScenographies({ onlyUnedited: true });
         updateAQCheckboxStatus();
         scheduleAutosave();
     });

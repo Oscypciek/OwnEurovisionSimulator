@@ -6,6 +6,9 @@ import {
     renderAllTables,
     buildLikeabilityUI,
     updateAQCheckboxStatus,
+    syncAutoQualifiersState,
+    randomizeGenres,
+    randomizeScenographies,
     applyCountryFilter,
     updateGenreLikeabilityUI,
     updateScenographyLikeabilityUI
@@ -73,13 +76,13 @@ if (initialHash.startsWith('#contest=')) {
 
         const heading = document.createElement('h2');
         heading.className = 'results-headline';
-        heading.textContent = 'Contest Generated — Ready to Broadcast';
+        heading.textContent = 'Contest Ready — Results Hidden';
 
         const status = document.createElement('p');
         status.className = 'text-muted mb-3';
         status.textContent = hasSemiFinals
-            ? `${countryCount} countries simulated — 2 Semi-Finals and Grand Final ready. Results are hidden to avoid spoilers.`
-            : `${countryCount} countries simulated — Grand Final ready. Results are hidden to avoid spoilers.`;
+            ? `${countryCount} countries simulated — 2 Semi-Finals + Grand Final ready. Results are hidden to prevent spoilers.`
+            : `${countryCount} countries simulated — Grand Final ready. Results are hidden to prevent spoilers.`;
 
         const primaryRow = document.createElement('div');
         primaryRow.className = 'd-flex flex-wrap gap-2 mb-3';
@@ -108,7 +111,7 @@ if (initialHash.startsWith('#contest=')) {
                     clearBroadcastHub();
                     simulateSemiDrawButton?.click();
                 }),
-                makeActionBtn('Reveal Qualifiers (Live)', 'btn btn-primary', 'bi-tv', () => {
+                makeActionBtn('Reveal Semi-Final Qualifiers', 'btn btn-primary', 'bi-tv', () => {
                     clearBroadcastHub();
                     simulateButton?.click();
                 }),
@@ -134,7 +137,7 @@ if (initialHash.startsWith('#contest=')) {
             );
         } else {
             primaryRow.append(
-                makeActionBtn('Watch ESC Voting (Split Board)', 'btn btn-warning', 'bi-music-note-beamed', () => {
+                makeActionBtn('Watch ESC Voting', 'btn btn-warning', 'bi-music-note-beamed', () => {
                     clearBroadcastHub();
                     dynamicESCVotingButton?.click();
                 }),
@@ -159,6 +162,7 @@ if (initialHash.startsWith('#contest=')) {
     }
 
     generateButton?.addEventListener('click', () => {
+        const activeAQSet = syncAutoQualifiersState();
         const selectedCountries = Array.from(document.querySelectorAll('.selection-table .country-checkbox:checked'))
             .map(checkbox => {
                 const containerDiv = checkbox.closest('.checkbox-container');
@@ -167,7 +171,8 @@ if (initialHash.startsWith('#contest=')) {
                 const teleRaw = parseInt(tdElement.querySelector('.tele-odds-input')?.value, 10);
                 const juryOdds = Number.isNaN(juryRaw) ? 100 : Math.min(500, Math.max(1, juryRaw));
                 const teleOdds = Number.isNaN(teleRaw) ? 100 : Math.min(500, Math.max(1, teleRaw));
-                const isAQ = Boolean(containerDiv?.querySelector('.aq-checkbox')?.checked);
+                const aqCb = containerDiv?.querySelector('.aq-checkbox');
+                const isAQ = Boolean((aqCb && !aqCb.disabled && aqCb.checked) || activeAQSet.has(checkbox.value));
                 const genre = tdElement.querySelector('.genre-select')?.value || 'Pop';
                 const scenography = tdElement.querySelector('.scenography-select')?.value || 'Minimal';
                 const songTitle = tdElement.querySelector('.song-title-input')?.value.trim() || '';
@@ -298,8 +303,10 @@ if (initialHash.startsWith('#contest=')) {
         });
 
         document.querySelectorAll('.jury-odds-input, .tele-odds-input').forEach(input => { input.value = 100; });
-        document.querySelectorAll('.genre-select').forEach(select => { select.selectedIndex = 0; });
-        document.querySelectorAll('.scenography-select').forEach(select => { select.selectedIndex = 0; });
+        document.querySelectorAll('.genre-select').forEach(select => { select.dataset.userEdited = '0'; });
+        document.querySelectorAll('.scenography-select').forEach(select => { select.dataset.userEdited = '0'; });
+        randomizeGenres();
+        randomizeScenographies();
         document.querySelectorAll('.song-title-input, .artist-name-input').forEach(input => { input.value = ''; });
         document.querySelectorAll('.language-select').forEach(select => { select.selectedIndex = 0; });
 

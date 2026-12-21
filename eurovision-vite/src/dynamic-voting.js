@@ -4,17 +4,34 @@ import { getQualifiers, tiebreaker } from './voting.js';
 let activeRevealToken = 0;
 let activeAutoPlayTimer = null;
 const pendingBoardTimers = new Set();
+const pendingDelayResolvers = new Set();
+const activeRafIds = new Set();
+const elementTweens = new WeakMap();
+const rowArrowTimers = new WeakMap();
+
+function prefersReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
 
 function stopAutoPlay() {
     if (activeAutoPlayTimer) {
-        clearInterval(activeAutoPlayTimer);
+        clearTimeout(activeAutoPlayTimer);
+        pendingBoardTimers.delete(activeAutoPlayTimer);
         activeAutoPlayTimer = null;
     }
+}
+
+function cancelActiveNumberTweens() {
+    activeRafIds.forEach(id => cancelAnimationFrame(id));
+    activeRafIds.clear();
 }
 
 function clearBoardTimers() {
     pendingBoardTimers.forEach(id => clearTimeout(id));
     pendingBoardTimers.clear();
+    const resolvers = Array.from(pendingDelayResolvers);
+    pendingDelayResolvers.clear();
+    resolvers.forEach(resolve => resolve(false));
 }
 
 function scheduleBoardTimer(fn, ms) {
@@ -28,14 +45,140 @@ function scheduleBoardTimer(fn, ms) {
     return id;
 }
 
+function waitBoardDelay(ms, token) {
+    if (token !== activeRevealToken) return Promise.resolve(false);
+    if (ms <= 0 || prefersReducedMotion()) return Promise.resolve(token === activeRevealToken);
+    return new Promise(resolve => {
+        let settled = false;
+        const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            pendingDelayResolvers.delete(finish);
+            resolve(ok);
+        };
+        pendingDelayResolvers.add(finish);
+        const id = setTimeout(() => {
+            pendingBoardTimers.delete(id);
+            finish(token === activeRevealToken);
+        }, ms);
+        pendingBoardTimers.add(id);
+    });
+}
+
 export function cancelActiveAnimations() {
     activeRevealToken++;
     stopAutoPlay();
+    cancelActiveNumberTweens();
     clearBoardTimers();
 }
 
-function prefersReducedMotion() {
-    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+/**
+ * Smooth integer count-up tween using ease-out cubic curve.
+ * Checks token === activeRevealToken on every frame and respects prefers-reduced-motion.
+ */
+function animateNumber(el, from, to, durationMs, token) {
+    if (!el || token !== activeRevealToken) return Promise.resolve();
+
+    const prevRaf = elementTweens.get(el);
+    if (prevRaf) {
+        cancelAnimationFrame(prevRaf);
+        activeRafIds.delete(prevRaf);
+        elementTweens.delete(el);
+    }
+
+    const startVal = Number.isFinite(from) ? Math.round(from) : 0;
+    const endVal = Number.isFinite(to) ? Math.round(to) : 0;
+
+    if (startVal === endVal || durationMs <= 0 || prefersReducedMotion()) {
+        if (token === activeRevealToken) {
+            el.textContent = String(endVal);
+        }
+        return Promise.resolve();
+    }
+
+    return new Promise(resolve => {
+        const startTime = performance.now();
+        const delta = endVal - startVal;
+
+        const step = (now) => {
+            if (token !== activeRevealToken) {
+                elementTweens.delete(el);
+                resolve();
+                return;
+            }
+            const progress = Math.min(1, (now - startTime) / durationMs);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            const current = Math.round(startVal + delta * eased);
+            el.textContent = String(current);
+
+            if (progress < 1) {
+                const rafId = requestAnimationFrame((nextNow) => {
+                    activeRafIds.delete(rafId);
+                    step(nextNow);
+                });
+                activeRafIds.add(rafId);
+                elementTweens.set(el, rafId);
+            } else {
+                el.textContent = String(endVal);
+                elementTweens.delete(el);
+                resolve();
+            }
+        };
+
+        const firstRaf = requestAnimationFrame((now) => {
+            activeRafIds.delete(firstRaf);
+            step(now);
+        });
+        activeRafIds.add(firstRaf);
+        elementTweens.set(el, firstRaf);
+    });
+}
+
+function triggerMicroAnim(el, className) {
+    if (!el || prefersReducedMotion()) return;
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
+}
+
+function getSpeedProfile(speedMs) {
+    if (speedMs <= 800) {
+        // Fast (0.7s)
+        return {
+            staggerMs: 25,
+            countUpMs: 150,
+            preTwelvePauseMs: 140,
+            twelveCountUpMs: 200,
+            flipMs: 320,
+            teleLeadMs: 120,
+            teleCountUpMs: 240,
+            autoPlayPauseMs: 240
+        };
+    }
+    if (speedMs >= 2000) {
+        // Dramatic (2.3s)
+        return {
+            staggerMs: 90,
+            countUpMs: 360,
+            preTwelvePauseMs: 460,
+            twelveCountUpMs: 460,
+            flipMs: 560,
+            teleLeadMs: 380,
+            teleCountUpMs: 600,
+            autoPlayPauseMs: 900
+        };
+    }
+    // Normal (1.3s) — also used for manual clicks
+    return {
+        staggerMs: 55,
+        countUpMs: 260,
+        preTwelvePauseMs: 280,
+        twelveCountUpMs: 320,
+        flipMs: 460,
+        teleLeadMs: 220,
+        teleCountUpMs: 420,
+        autoPlayPauseMs: 480
+    };
 }
 
 function compareLiveEntries(aCountry, bCountry, scoreBoard, results, isVotingComplete) {
@@ -50,6 +193,15 @@ function compareLiveEntries(aCountry, bCountry, scoreBoard, results, isVotingCom
     return (aCountry || '').localeCompare(bCountry || '');
 }
 
+function clearRowArrowTimer(row) {
+    const prev = rowArrowTimers.get(row);
+    if (prev) {
+        clearTimeout(prev);
+        pendingBoardTimers.delete(prev);
+        rowArrowTimers.delete(row);
+    }
+}
+
 /**
  * Smooth FLIP animation for scoreboard rows (supports both single-table and cross-column split tables).
  * Uses getBoundingClientRect() so variable row heights and column crossings glide accurately.
@@ -60,13 +212,14 @@ function animateFlipReorder({
     applyReorder,
     oldRankMap,
     newRankMap,
-    durationMs = 480,
-    directionClassDurationMs = 1000,
+    durationMs = 460,
+    directionClassDurationMs = 1100,
     immediate = false,
     callback = null
 }) {
     if (immediate || prefersReducedMotion()) {
         allRows.forEach(row => {
+            clearRowArrowTimer(row);
             row.style.transition = '';
             row.style.transform = '';
             row.classList.remove('flip-moving', 'moving-up', 'moving-down');
@@ -105,10 +258,17 @@ function animateFlipReorder({
         const newRank = newRankMap.get(country);
 
         if (oldRank !== undefined && newRank !== undefined && newRank !== oldRank) {
+            clearRowArrowTimer(row);
             const direction = newRank < oldRank ? 'moving-up' : 'moving-down';
             row.classList.remove('moving-up', 'moving-down');
             row.classList.add(direction);
-            scheduleBoardTimer(() => row.classList.remove(direction), directionClassDurationMs);
+            const timerId = scheduleBoardTimer(() => {
+                row.classList.remove(direction);
+                if (rowArrowTimers.get(row) === timerId) {
+                    rowArrowTimers.delete(row);
+                }
+            }, directionClassDurationMs);
+            rowArrowTimers.set(row, timerId);
         }
 
         const first = firstRects.get(row);
@@ -190,21 +350,43 @@ function buildAutoPlayBar({ onStep, onSkipToTele, onRevealAll, canContinue }) {
     allBtn.innerHTML = '<i class="bi bi-skip-end-fill me-1"></i>Reveal All';
 
     let isPlaying = false;
+    let autoPlayRunId = 0;
+
+    const getSpeedMs = () => parseInt(speedSel.value, 10) || 1300;
+
+    const scheduleNextStep = (runId) => {
+        if (!isPlaying || runId !== autoPlayRunId) return;
+        if (!canContinue()) {
+            setPlaying(false);
+            return;
+        }
+        const profile = getSpeedProfile(getSpeedMs());
+        stopAutoPlay();
+        activeAutoPlayTimer = scheduleBoardTimer(() => {
+            activeAutoPlayTimer = null;
+            runAutoPlayLoop(runId);
+        }, profile.autoPlayPauseMs);
+    };
+
+    const runAutoPlayLoop = async (runId) => {
+        if (!isPlaying || runId !== autoPlayRunId) return;
+        if (!canContinue()) {
+            setPlaying(false);
+            return;
+        }
+        await onStep(true);
+        scheduleNextStep(runId);
+    };
+
     const setPlaying = (playing) => {
         isPlaying = playing;
+        autoPlayRunId++;
         stopAutoPlay();
         if (playing) {
             playBtn.className = 'btn btn-danger btn-sm';
             playBtn.innerHTML = '<i class="bi bi-pause-fill me-1"></i>Pause';
-            const interval = parseInt(speedSel.value, 10) || 1300;
-            onStep();
-            activeAutoPlayTimer = setInterval(() => {
-                if (!canContinue()) {
-                    setPlaying(false);
-                    return;
-                }
-                onStep();
-            }, interval);
+            const runId = autoPlayRunId;
+            runAutoPlayLoop(runId);
         } else {
             playBtn.className = 'btn btn-success btn-sm';
             playBtn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Auto-Play';
@@ -217,7 +399,9 @@ function buildAutoPlayBar({ onStep, onSkipToTele, onRevealAll, canContinue }) {
     });
 
     speedSel.addEventListener('change', () => {
-        if (isPlaying) setPlaying(true);
+        if (isPlaying && activeAutoPlayTimer) {
+            scheduleNextStep(autoPlayRunId);
+        }
     });
 
     skipBtn.addEventListener('click', () => {
@@ -231,7 +415,16 @@ function buildAutoPlayBar({ onStep, onSkipToTele, onRevealAll, canContinue }) {
     });
 
     bar.append(playBtn, speedSel, skipBtn, allBtn);
-    return { bar, stop: () => setPlaying(false), disableSkip: () => { skipBtn.disabled = true; } };
+    return {
+        bar,
+        stop: () => setPlaying(false),
+        disableSkip: (hide = false) => {
+            skipBtn.disabled = true;
+            if (hide) skipBtn.style.display = 'none';
+        },
+        getSpeedMs,
+        isAutoPlaying: () => isPlaying
+    };
 }
 
 function hideSettingsShowSimulation() {
@@ -359,6 +552,8 @@ async function runSemiFinalReveal() {
 
     const token = ++activeRevealToken;
     stopAutoPlay();
+    cancelActiveNumberTweens();
+    clearBoardTimers();
     const simulateButton = document.getElementById('simulateButton');
     if (simulateButton) simulateButton.disabled = true;
 
@@ -588,18 +783,71 @@ export function simulateDynamicESCVoting(finalResults) {
     boardWrapper.classList.add('esc-split-board');
     dynamicVotingArea.appendChild(boardWrapper);
 
+    // Auto-hide empty optional metadata columns (Song Title, Artist, Language)
+    const hasSong = competingCountries.some(c => Boolean((results[c]?.songTitle || '').trim()));
+    const hasArtist = competingCountries.some(c => Boolean((results[c]?.artistName || results[c]?.artist || '').trim()));
+    const hasLang = competingCountries.some(c => Boolean((results[c]?.language || '').trim()));
+    const activeMetaCols = (hasSong ? 1 : 0) + (hasArtist ? 1 : 0) + (hasLang ? 1 : 0);
+
+    const tableContainer = boardWrapper.querySelector('#tableContainer');
+    if (tableContainer) {
+        if (activeMetaCols >= 2) {
+            tableContainer.classList.add('has-extra-meta');
+        } else if (activeMetaCols === 1) {
+            tableContainer.classList.add('has-single-meta');
+        }
+    }
+
+    const pruneTableHeader = (tableId) => {
+        const headerRow = boardWrapper.querySelector(`#${tableId} thead tr`);
+        if (!headerRow) return;
+        // Fixed template column indices: 2 = Song Title, 3 = Artist, 4 = Language
+        if (!hasLang) headerRow.cells[4]?.remove();
+        if (!hasArtist) headerRow.cells[3]?.remove();
+        if (!hasSong) headerRow.cells[2]?.remove();
+    };
+    pruneTableHeader('topHalfTable');
+    pruneTableHeader('bottomHalfTable');
+
     const fillTable = (tableId, countries, rankOffset) => {
         const tbody = document.getElementById(tableId).tBodies[0];
         countries.forEach((country, idx) => {
             const row = rowTpl.content.firstElementChild.cloneNode(true);
             row.dataset.country = country;
             row.querySelector('.rank').textContent = rankOffset + idx + 1;
-            row.querySelector('.cname').textContent = country;
+            const cnameEl = row.querySelector('.cname');
+            cnameEl.textContent = country;
+            cnameEl.title = country;
             row.querySelector('.flag-icon').className = `flag-icon flag-icon-${utils.getCountryCode(country)}`;
-            row.querySelector('.song-col').textContent = results[country].songTitle || '-';
-            row.querySelector('.artist-col').textContent = results[country].artistName || '-';
-            row.querySelector('.lang-col').textContent = results[country].language || '-';
-            row.querySelector('.genre').textContent = results[country].genre;
+
+            const songCell = row.querySelector('.song-col');
+            if (hasSong) {
+                const songText = results[country].songTitle || '-';
+                songCell.textContent = songText;
+                if (songText !== '-') songCell.title = songText;
+            } else {
+                songCell?.remove();
+            }
+
+            const artistCell = row.querySelector('.artist-col');
+            if (hasArtist) {
+                const artistText = results[country].artistName || results[country].artist || '-';
+                artistCell.textContent = artistText;
+                if (artistText !== '-') artistCell.title = artistText;
+            } else {
+                artistCell?.remove();
+            }
+
+            const langCell = row.querySelector('.lang-col');
+            if (hasLang) {
+                langCell.textContent = results[country].language || '-';
+            } else {
+                langCell?.remove();
+            }
+
+            const genreCell = row.querySelector('.genre');
+            genreCell.textContent = results[country].genre;
+            genreCell.title = results[country].genre || '';
             tbody.appendChild(row);
         });
     };
@@ -607,8 +855,7 @@ export function simulateDynamicESCVoting(finalResults) {
     fillTable('bottomHalfTable', bottomHalf, midPoint);
 
     let currentVotingIndex = 0;
-    let isTelevotingRevealed = juryVotingOrder.length === 0;
-    let isTelevotingStarted = false;
+    let isTelevotingMode = juryVotingOrder.length === 0;
     let currentTeleVoteIndex = 0;
     let isAnimating = false;
     let isVotingComplete = false;
@@ -623,6 +870,15 @@ export function simulateDynamicESCVoting(finalResults) {
         return (results[a].juryTotal || 0) - (results[b].juryTotal || 0);
     });
 
+    function clearTransientEffects() {
+        boardWrapper.querySelectorAll('tr').forEach(row => {
+            row.classList.remove('twelve-point-flash', 'current-televote');
+        });
+        boardWrapper.querySelectorAll('.vote-pop, .score-pulse, .tele-incoming').forEach(el => {
+            el.classList.remove('vote-pop', 'score-pulse', 'tele-incoming');
+        });
+    }
+
     function renderScores() {
         competingCountries.forEach(country => {
             const row = utils.findRowByCountry(boardWrapper, country);
@@ -634,12 +890,17 @@ export function simulateDynamicESCVoting(finalResults) {
         });
     }
 
-    function updateTable(callback = null, immediate = false) {
+    function updateTable(callback = null, immediate = false, durationMs = 460, syncScores = true) {
         const topTableBody = boardWrapper.querySelector('#topHalfTable tbody');
         const bottomTableBody = boardWrapper.querySelector('#bottomHalfTable tbody');
-        if (!topTableBody || !bottomTableBody) return;
+        if (!topTableBody || !bottomTableBody) {
+            if (callback) callback();
+            return;
+        }
 
-        renderScores();
+        if (syncScores) {
+            renderScores();
+        }
 
         const topRows = Array.from(topTableBody.querySelectorAll('tr'));
         const bottomRows = Array.from(bottomTableBody.querySelectorAll('tr'));
@@ -660,8 +921,8 @@ export function simulateDynamicESCVoting(finalResults) {
             allRows: sortedRows,
             oldRankMap,
             newRankMap,
-            durationMs: 480,
-            directionClassDurationMs: 1000,
+            durationMs,
+            directionClassDurationMs: 1100,
             immediate,
             applyReorder: () => {
                 sortedRows.forEach((row, newIndex) => {
@@ -671,6 +932,21 @@ export function simulateDynamicESCVoting(finalResults) {
                 newBottomRows.forEach(row => bottomTableBody.appendChild(row));
             },
             callback
+        });
+    }
+
+    function updateTableAsync(token, durationMs = 460, syncScores = true) {
+        if (token !== activeRevealToken) return Promise.resolve(false);
+        return new Promise(resolve => {
+            let settled = false;
+            const done = (ok) => {
+                if (settled) return;
+                settled = true;
+                pendingDelayResolvers.delete(done);
+                resolve(ok);
+            };
+            pendingDelayResolvers.add(done);
+            updateTable(() => done(token === activeRevealToken), false, durationMs, syncScores);
         });
     }
 
@@ -684,13 +960,34 @@ export function simulateDynamicESCVoting(finalResults) {
         votingHeader.appendChild(document.createTextNode(` ${country} ${suffix}`));
     }
 
+    function setHeaderTwelvePoints(voter, receiver, idx, total) {
+        votingHeader.innerHTML = '';
+        votingHeader.appendChild(utils.makeFlagSpan(voter));
+        votingHeader.appendChild(document.createTextNode(` ${voter} gives `));
+        const badge = document.createElement('strong');
+        badge.style.color = 'var(--gold)';
+        badge.textContent = '12 POINTS';
+        votingHeader.appendChild(badge);
+        votingHeader.appendChild(document.createTextNode(' to '));
+        votingHeader.appendChild(utils.makeFlagSpan(receiver));
+        votingHeader.appendChild(document.createTextNode(` ${receiver} (${idx}/${total})`));
+    }
+
     function finishVotingUI() {
+        clearTransientEffects();
         nextVoteBtn.style.display = 'none';
         votingHeader.textContent = 'Voting Complete';
         controls.stop();
     }
 
-    function revealNextTelevote() {
+    function getActiveProfile(fromAutoPlay) {
+        return getSpeedProfile(fromAutoPlay ? controls.getSpeedMs() : 1300);
+    }
+
+    async function revealNextTelevote(fromAutoPlay = false) {
+        const token = activeRevealToken;
+        const profile = getActiveProfile(fromAutoPlay);
+
         if (currentTeleVoteIndex === 0) {
             competingCountries.forEach(country => {
                 const row = utils.findRowByCountry(boardWrapper, country);
@@ -698,52 +995,99 @@ export function simulateDynamicESCVoting(finalResults) {
                     const cell = row.querySelector('.current-jury');
                     cell.textContent = '';
                     cell.className = 'current-jury';
-                    row.classList.remove('jury-voted');
+                    row.classList.remove('jury-voted', 'twelve-point-flash');
                 }
             });
         }
 
-        if (currentTeleVoteIndex < sortedByJuryPoints.length) {
-            const country = sortedByJuryPoints[currentTeleVoteIndex];
-            setHeaderWithFlag('Televoting Reveal:', country, `(${currentTeleVoteIndex + 1}/${sortedByJuryPoints.length})`);
+        if (currentTeleVoteIndex >= sortedByJuryPoints.length) {
+            isAnimating = false;
+            nextVoteBtn.disabled = false;
+            finishVotingUI();
+            return;
+        }
 
-            const row = utils.findRowByCountry(boardWrapper, country);
-            if (!row) {
-                currentTeleVoteIndex++;
-                isAnimating = false;
-                nextVoteBtn.disabled = false;
-                return;
-            }
+        const country = sortedByJuryPoints[currentTeleVoteIndex];
+        const telePoints = results[country].teleTotal;
+        setHeaderWithFlag('Televoting Reveal:', country, `(${currentTeleVoteIndex + 1}/${sortedByJuryPoints.length})`);
 
-            const telePoints = results[country].teleTotal;
-            scoreBoard[country].telePoints = telePoints;
-            scoreBoard[country].totalPoints = scoreBoard[country].juryPoints + telePoints;
-            row.classList.add('televoted');
-            if (currentTeleVoteIndex >= sortedByJuryPoints.length - 1) {
-                isVotingComplete = true;
-            }
+        // Clear previous row highlight & badge
+        boardWrapper.querySelectorAll('tr.current-televote').forEach(r => r.classList.remove('current-televote'));
+        boardWrapper.querySelectorAll('.current-jury').forEach(c => {
+            c.textContent = '';
+            c.className = 'current-jury';
+        });
 
-            updateTable(() => {
-                currentTeleVoteIndex++;
-                isAnimating = false;
-                nextVoteBtn.disabled = false;
-                if (currentTeleVoteIndex >= sortedByJuryPoints.length) {
-                    finishVotingUI();
-                }
-            });
+        const row = utils.findRowByCountry(boardWrapper, country);
+        if (!row) {
+            currentTeleVoteIndex++;
+            isAnimating = false;
+            nextVoteBtn.disabled = false;
+            return;
+        }
+
+        row.classList.add('current-televote');
+        const badgeCell = row.querySelector('.current-jury');
+        if (badgeCell) {
+            badgeCell.className = 'current-jury tele-incoming';
+            badgeCell.textContent = `+${telePoints}`;
+            triggerMicroAnim(badgeCell, 'vote-pop');
+        }
+
+        const leadOk = await waitBoardDelay(profile.teleLeadMs, token);
+        if (!leadOk || token !== activeRevealToken) return;
+
+        const prevTele = scoreBoard[country].telePoints;
+        const prevTotal = scoreBoard[country].totalPoints;
+        const nextTotal = scoreBoard[country].juryPoints + telePoints;
+
+        scoreBoard[country].telePoints = telePoints;
+        scoreBoard[country].totalPoints = nextTotal;
+
+        const teleEl = row.querySelector('.tele-points');
+        const totalEl = row.querySelector('.total-column');
+        if (telePoints > 0) {
+            triggerMicroAnim(totalEl, 'score-pulse');
+        }
+
+        await Promise.all([
+            animateNumber(teleEl, prevTele, telePoints, profile.teleCountUpMs, token),
+            animateNumber(totalEl, prevTotal, nextTotal, profile.teleCountUpMs, token)
+        ]);
+        if (token !== activeRevealToken) return;
+
+        row.classList.remove('current-televote');
+        row.classList.add('televoted');
+        if (currentTeleVoteIndex >= sortedByJuryPoints.length - 1) {
+            isVotingComplete = true;
+        }
+
+        const flipOk = await updateTableAsync(token, profile.flipMs, true);
+        if (!flipOk || token !== activeRevealToken) return;
+
+        currentTeleVoteIndex++;
+        isAnimating = false;
+        nextVoteBtn.disabled = false;
+        if (currentTeleVoteIndex >= sortedByJuryPoints.length) {
+            finishVotingUI();
         }
     }
 
-    function revealNextVote() {
+    async function revealNextVote(fromAutoPlay = false) {
         if (isAnimating) return;
 
-        if (currentVotingIndex < juryVotingOrder.length && !isTelevotingRevealed) {
+        if (!isTelevotingMode && currentVotingIndex < juryVotingOrder.length) {
             isAnimating = true;
             nextVoteBtn.disabled = true;
+            const token = activeRevealToken;
+            const profile = getActiveProfile(fromAutoPlay);
 
             const votingCountry = juryVotingOrder[currentVotingIndex];
-            setHeaderWithFlag('Voting Now:', votingCountry, `(${currentVotingIndex + 1}/${juryVotingOrder.length})`);
+            const voteNum = currentVotingIndex + 1;
+            const totalJuries = juryVotingOrder.length;
+            setHeaderWithFlag('Voting Now:', votingCountry, `(${voteNum}/${totalJuries})`);
 
+            clearTransientEffects();
             competingCountries.forEach(country => {
                 const row = utils.findRowByCountry(boardWrapper, country);
                 if (row) {
@@ -759,48 +1103,116 @@ export function simulateDynamicESCVoting(finalResults) {
             }
 
             const juryVotes = results[votingCountry]?.juryVotesGiven || {};
-            Object.entries(juryVotes)
-                .sort((a, b) => a[1] - b[1])
-                .forEach(([receiver, points]) => {
-                    if (scoreBoard[receiver]) {
-                        scoreBoard[receiver].juryPoints += points;
-                        scoreBoard[receiver].totalPoints = scoreBoard[receiver].juryPoints + scoreBoard[receiver].telePoints;
-                    }
-                    const receiverRow = utils.findRowByCountry(boardWrapper, receiver);
+            const sortedEntries = Object.entries(juryVotes).sort((a, b) => a[1] - b[1]);
+            const lowEntries = sortedEntries.filter(([, pts]) => pts < 12);
+            const twelveEntries = sortedEntries.filter(([, pts]) => pts === 12);
+
+            // Phase A: 1 -> 10 staggered cascade
+            const phaseATweens = [];
+            for (let i = 0; i < lowEntries.length; i++) {
+                if (token !== activeRevealToken) return;
+                const [receiver, points] = lowEntries[i];
+                const s = scoreBoard[receiver];
+                const receiverRow = utils.findRowByCountry(boardWrapper, receiver);
+
+                if (s) {
+                    const prevJury = s.juryPoints;
+                    const prevTotal = s.totalPoints;
+                    s.juryPoints += points;
+                    s.totalPoints = s.juryPoints + s.telePoints;
+
                     if (receiverRow) {
                         const cell = receiverRow.querySelector('.current-jury');
                         let cls = 'current-jury';
                         if (points === 8) cls += ' jury-points-8';
                         else if (points === 10) cls += ' jury-points-10';
-                        else if (points === 12) cls += ' jury-points-12';
                         cell.className = cls;
                         cell.textContent = points;
+                        triggerMicroAnim(cell, 'vote-pop');
+
+                        const juryEl = receiverRow.querySelector('.jury-points');
+                        const totalEl = receiverRow.querySelector('.total-column');
+                        triggerMicroAnim(totalEl, 'score-pulse');
+                        phaseATweens.push(
+                            animateNumber(juryEl, prevJury, s.juryPoints, profile.countUpMs, token),
+                            animateNumber(totalEl, prevTotal, s.totalPoints, profile.countUpMs, token)
+                        );
                     }
-                });
-
-            updateTable(() => {
-                votedCountries.add(votingCountry);
-                votedCountries.forEach(country => {
-                    const row = utils.findRowByCountry(boardWrapper, country);
-                    if (row) row.classList.add('jury-voted');
-                });
-
-                currentVotingIndex++;
-                if (currentVotingIndex >= juryVotingOrder.length) {
-                    isTelevotingRevealed = true;
-                    controls.disableSkip();
                 }
-                isAnimating = false;
-                nextVoteBtn.disabled = false;
+
+                if (i < lowEntries.length - 1) {
+                    const ok = await waitBoardDelay(profile.staggerMs, token);
+                    if (!ok || token !== activeRevealToken) return;
+                }
+            }
+
+            await Promise.all(phaseATweens);
+            if (token !== activeRevealToken) return;
+
+            if (lowEntries.length > 0) {
+                const flipAOk = await updateTableAsync(token, profile.flipMs, true);
+                if (!flipAOk || token !== activeRevealToken) return;
+            }
+
+            // Phase B: Dramatic 12 Points finale
+            if (twelveEntries.length > 0) {
+                const beatOk = await waitBoardDelay(profile.preTwelvePauseMs, token);
+                if (!beatOk || token !== activeRevealToken) return;
+
+                const phaseBTweens = [];
+                for (const [receiver, points] of twelveEntries) {
+                    setHeaderTwelvePoints(votingCountry, receiver, voteNum, totalJuries);
+                    const s = scoreBoard[receiver];
+                    const receiverRow = utils.findRowByCountry(boardWrapper, receiver);
+                    if (s) {
+                        const prevJury = s.juryPoints;
+                        const prevTotal = s.totalPoints;
+                        s.juryPoints += points;
+                        s.totalPoints = s.juryPoints + s.telePoints;
+
+                        if (receiverRow) {
+                            const cell = receiverRow.querySelector('.current-jury');
+                            cell.className = 'current-jury jury-points-12';
+                            cell.textContent = points;
+                            triggerMicroAnim(cell, 'vote-pop');
+                            triggerMicroAnim(receiverRow, 'twelve-point-flash');
+
+                            const juryEl = receiverRow.querySelector('.jury-points');
+                            const totalEl = receiverRow.querySelector('.total-column');
+                            triggerMicroAnim(totalEl, 'score-pulse');
+                            phaseBTweens.push(
+                                animateNumber(juryEl, prevJury, s.juryPoints, profile.twelveCountUpMs, token),
+                                animateNumber(totalEl, prevTotal, s.totalPoints, profile.twelveCountUpMs, token)
+                            );
+                        }
+                    }
+                }
+
+                await Promise.all(phaseBTweens);
+                if (token !== activeRevealToken) return;
+
+                const flipBOk = await updateTableAsync(token, profile.flipMs, true);
+                if (!flipBOk || token !== activeRevealToken) return;
+            }
+
+            votedCountries.add(votingCountry);
+            votedCountries.forEach(country => {
+                const row = utils.findRowByCountry(boardWrapper, country);
+                if (row) row.classList.add('jury-voted');
             });
-        } else if (isTelevotingRevealed && !isTelevotingStarted) {
-            votingHeader.textContent = `Preparing Televoting Results… (0/${sortedByJuryPoints.length})`;
-            isTelevotingStarted = true;
-            controls.disableSkip();
-        } else if (isTelevotingStarted && currentTeleVoteIndex < sortedByJuryPoints.length) {
+
+            currentVotingIndex++;
+            if (currentVotingIndex >= juryVotingOrder.length) {
+                isTelevotingMode = true;
+                controls.disableSkip(false);
+                nextVoteBtn.textContent = 'Reveal Next Televote';
+            }
+            isAnimating = false;
+            nextVoteBtn.disabled = false;
+        } else if (isTelevotingMode && currentTeleVoteIndex < sortedByJuryPoints.length) {
             isAnimating = true;
             nextVoteBtn.disabled = true;
-            revealNextTelevote();
+            await revealNextTelevote(fromAutoPlay);
         }
     }
 
@@ -817,6 +1229,7 @@ export function simulateDynamicESCVoting(finalResults) {
             votedCountries.add(vc);
             currentVotingIndex++;
         }
+        clearTransientEffects();
         competingCountries.forEach(country => {
             const row = utils.findRowByCountry(boardWrapper, country);
             if (row) {
@@ -826,25 +1239,27 @@ export function simulateDynamicESCVoting(finalResults) {
                 row.classList.remove('jury-voted');
             }
         });
-        isTelevotingRevealed = true;
-        isTelevotingStarted = true;
+        isTelevotingMode = true;
         isAnimating = false;
         nextVoteBtn.disabled = false;
-        controls.disableSkip();
+        nextVoteBtn.textContent = 'Reveal Next Televote';
+        controls.disableSkip(false);
     }
 
     const controls = buildAutoPlayBar({
         canContinue: () => currentTeleVoteIndex < sortedByJuryPoints.length,
-        onStep: revealNextVote,
+        onStep: (fromAutoPlay) => revealNextVote(fromAutoPlay),
         onSkipToTele: () => {
             activeRevealToken++;
+            cancelActiveNumberTweens();
             clearBoardTimers();
             applyRemainingJuryImmediate();
             votingHeader.textContent = `Televoting Ready (0/${sortedByJuryPoints.length})`;
-            updateTable(null, true);
+            updateTable(null, true, 0, true);
         },
         onRevealAll: () => {
             activeRevealToken++;
+            cancelActiveNumberTweens();
             clearBoardTimers();
             applyRemainingJuryImmediate();
             while (currentTeleVoteIndex < sortedByJuryPoints.length) {
@@ -855,12 +1270,18 @@ export function simulateDynamicESCVoting(finalResults) {
                 currentTeleVoteIndex++;
             }
             isVotingComplete = true;
-            updateTable(finishVotingUI, true);
+            updateTable(finishVotingUI, true, 0, true);
         }
     });
 
+    if (juryVotingOrder.length === 0) {
+        controls.disableSkip(true);
+        nextVoteBtn.textContent = 'Reveal Next Televote';
+        votingHeader.textContent = `Televoting Ready (0/${sortedByJuryPoints.length})`;
+    }
+
     votingHeader.insertAdjacentElement('afterend', controls.bar);
-    nextVoteBtn.addEventListener('click', revealNextVote);
+    nextVoteBtn.addEventListener('click', () => revealNextVote(false));
     state.activeExportTarget = dynamicVotingArea;
     dynamicVotingArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -940,6 +1361,15 @@ export function startClassicDynamicVoting() {
     const nextJuryBtn = document.getElementById('nextJuryButton');
     const revealTeleBtn = document.getElementById('revealTelevotingButton');
 
+    function clearClassicTransient() {
+        tbody.querySelectorAll('tr').forEach(r => {
+            r.classList.remove('current-televote', 'highlight', 'twelve-point-flash');
+        });
+        tbody.querySelectorAll('.vote-pop, .score-pulse').forEach(el => {
+            el.classList.remove('vote-pop', 'score-pulse');
+        });
+    }
+
     function renderEscScores() {
         competingCountries.forEach(country => {
             const row = utils.findRowByCountry(boardWrapper, country);
@@ -951,8 +1381,10 @@ export function startClassicDynamicVoting() {
         });
     }
 
-    function updateTable(callback = null, immediate = false) {
-        renderEscScores();
+    function updateTable(callback = null, immediate = false, durationMs = 460, syncScores = true) {
+        if (syncScores) {
+            renderEscScores();
+        }
         const rows = Array.from(tbody.querySelectorAll('tr'));
         const oldRankMap = new Map(rows.map((row, index) => [row.dataset.country, index]));
 
@@ -967,8 +1399,8 @@ export function startClassicDynamicVoting() {
             allRows: sortedRows,
             oldRankMap,
             newRankMap,
-            durationMs: 480,
-            directionClassDurationMs: 2500,
+            durationMs,
+            directionClassDurationMs: 1400,
             immediate,
             applyReorder: () => {
                 sortedRows.forEach((row, newIndex) => {
@@ -980,7 +1412,30 @@ export function startClassicDynamicVoting() {
         });
     }
 
-    function applyVoterColumn(votingCountry) {
+    function updateTableAsync(token, durationMs = 460, syncScores = true) {
+        if (token !== activeRevealToken) return Promise.resolve(false);
+        return new Promise(resolve => {
+            let settled = false;
+            const done = (ok) => {
+                if (settled) return;
+                settled = true;
+                pendingDelayResolvers.delete(done);
+                resolve(ok);
+            };
+            pendingDelayResolvers.add(done);
+            updateTable(() => done(token === activeRevealToken), false, durationMs, syncScores);
+        });
+    }
+
+    function findVoterCell(row, votingCountry) {
+        const cells = row.querySelectorAll('.points-column');
+        for (const cell of cells) {
+            if (cell.dataset.voter === votingCountry) return cell;
+        }
+        return null;
+    }
+
+    function applyVoterColumnImmediate(votingCountry) {
         const juryVotes = results[votingCountry]?.juryVotesGiven || {};
         Object.entries(juryVotes).forEach(([receiver, points]) => {
             if (escScoreBoard[receiver]) {
@@ -989,26 +1444,23 @@ export function startClassicDynamicVoting() {
             }
             const row = utils.findRowByCountry(boardWrapper, receiver);
             if (row) {
-                const cells = row.querySelectorAll('.points-column');
-                for (const cell of cells) {
-                    if (cell.dataset.voter === votingCountry) {
-                        cell.textContent = points;
-                        cell.classList.add(`points-${points}`, 'fade-in');
-                        if (votingCountry === receiver) cell.classList.add('self-vote');
-                        break;
-                    }
+                const cell = findVoterCell(row, votingCountry);
+                if (cell) {
+                    cell.textContent = points;
+                    cell.classList.add(`points-${points}`);
+                    if (votingCountry === receiver) cell.classList.add('self-vote');
                 }
             }
         });
     }
 
-    function prepareTeleMode() {
+    function prepareTeleMode(hideSkip = false) {
         if (isTelevotingMode) return;
         isTelevotingMode = true;
         nextJuryBtn.style.display = 'none';
         revealTeleBtn.style.display = 'inline-block';
         revealTeleBtn.textContent = 'Reveal Next Televote';
-        controls.disableSkip();
+        controls.disableSkip(hideSkip);
 
         teleRows = Array.from(tbody.querySelectorAll('tr')).sort((a, b) => {
             const aJury = escScoreBoard[a.dataset.country]?.juryPoints || 0;
@@ -1021,33 +1473,133 @@ export function startClassicDynamicVoting() {
         if (dbg) dbg.textContent = `Jury complete — Televoting phase (0/${teleRows.length})`;
     }
 
-    function revealNextJury() {
+    function getActiveProfile(fromAutoPlay) {
+        return getSpeedProfile(fromAutoPlay ? controls.getSpeedMs() : 1300);
+    }
+
+    async function revealNextJury(fromAutoPlay = false) {
         if (isAnimating) return;
         if (currentJuryIndex >= juryVotingOrder.length) {
-            prepareTeleMode();
+            prepareTeleMode(false);
             return;
         }
 
         isAnimating = true;
         nextJuryBtn.disabled = true;
+        const token = activeRevealToken;
+        const profile = getActiveProfile(fromAutoPlay);
+
+        clearClassicTransient();
 
         const votingCountry = juryVotingOrder[currentJuryIndex];
-        document.getElementById('debugInfo').textContent = `Current Jury: ${votingCountry} (${currentJuryIndex + 1}/${juryVotingOrder.length})`;
-        applyVoterColumn(votingCountry);
+        const juryNum = currentJuryIndex + 1;
+        const totalJuries = juryVotingOrder.length;
+        const dbg = document.getElementById('debugInfo');
+        if (dbg) dbg.textContent = `Current Jury: ${votingCountry} (${juryNum}/${totalJuries})`;
+
+        const juryVotes = results[votingCountry]?.juryVotesGiven || {};
+        const sortedEntries = Object.entries(juryVotes).sort((a, b) => a[1] - b[1]);
+        const lowEntries = sortedEntries.filter(([, pts]) => pts < 12);
+        const twelveEntries = sortedEntries.filter(([, pts]) => pts === 12);
+
+        // Phase A: 1 -> 10 staggered cascade into matrix column + score count-up
+        const phaseATweens = [];
+        for (let i = 0; i < lowEntries.length; i++) {
+            if (token !== activeRevealToken) return;
+            const [receiver, points] = lowEntries[i];
+            const s = escScoreBoard[receiver];
+            const row = utils.findRowByCountry(boardWrapper, receiver);
+
+            if (s) {
+                const prevJury = s.juryPoints;
+                const prevTotal = s.totalPoints;
+                s.juryPoints += points;
+                s.totalPoints = s.juryPoints + s.telePoints;
+
+                if (row) {
+                    const cell = findVoterCell(row, votingCountry);
+                    if (cell) {
+                        cell.textContent = points;
+                        cell.classList.add(`points-${points}`);
+                        if (votingCountry === receiver) cell.classList.add('self-vote');
+                        triggerMicroAnim(cell, 'vote-pop');
+                    }
+                    const juryEl = row.querySelector('.jury-points');
+                    const totalEl = row.querySelector('.total-column');
+                    triggerMicroAnim(totalEl, 'score-pulse');
+                    phaseATweens.push(
+                        animateNumber(juryEl, prevJury, s.juryPoints, profile.countUpMs, token),
+                        animateNumber(totalEl, prevTotal, s.totalPoints, profile.countUpMs, token)
+                    );
+                }
+            }
+
+            if (i < lowEntries.length - 1) {
+                const ok = await waitBoardDelay(profile.staggerMs, token);
+                if (!ok || token !== activeRevealToken) return;
+            }
+        }
+
+        await Promise.all(phaseATweens);
+        if (token !== activeRevealToken) return;
+
+        if (lowEntries.length > 0) {
+            const flipAOk = await updateTableAsync(token, profile.flipMs, true);
+            if (!flipAOk || token !== activeRevealToken) return;
+        }
+
+        // Phase B: Dramatic 12 Points
+        if (twelveEntries.length > 0) {
+            const beatOk = await waitBoardDelay(profile.preTwelvePauseMs, token);
+            if (!beatOk || token !== activeRevealToken) return;
+
+            const phaseBTweens = [];
+            for (const [receiver, points] of twelveEntries) {
+                if (dbg) dbg.textContent = `${votingCountry} gives 12 POINTS to ${receiver} (${juryNum}/${totalJuries})`;
+                const s = escScoreBoard[receiver];
+                const row = utils.findRowByCountry(boardWrapper, receiver);
+                if (s) {
+                    const prevJury = s.juryPoints;
+                    const prevTotal = s.totalPoints;
+                    s.juryPoints += points;
+                    s.totalPoints = s.juryPoints + s.telePoints;
+
+                    if (row) {
+                        const cell = findVoterCell(row, votingCountry);
+                        if (cell) {
+                            cell.textContent = points;
+                            cell.classList.add(`points-${points}`);
+                            triggerMicroAnim(cell, 'vote-pop');
+                        }
+                        triggerMicroAnim(row, 'twelve-point-flash');
+
+                        const juryEl = row.querySelector('.jury-points');
+                        const totalEl = row.querySelector('.total-column');
+                        triggerMicroAnim(totalEl, 'score-pulse');
+                        phaseBTweens.push(
+                            animateNumber(juryEl, prevJury, s.juryPoints, profile.twelveCountUpMs, token),
+                            animateNumber(totalEl, prevTotal, s.totalPoints, profile.twelveCountUpMs, token)
+                        );
+                    }
+                }
+            }
+
+            await Promise.all(phaseBTweens);
+            if (token !== activeRevealToken) return;
+
+            const flipBOk = await updateTableAsync(token, profile.flipMs, true);
+            if (!flipBOk || token !== activeRevealToken) return;
+        }
 
         currentJuryIndex++;
-        updateTable(() => {
-            isAnimating = false;
-            nextJuryBtn.disabled = false;
-            if (currentJuryIndex >= juryVotingOrder.length) {
-                nextJuryBtn.style.display = 'none';
-                revealTeleBtn.style.display = 'inline-block';
-                controls.disableSkip();
-            }
-        });
+        isAnimating = false;
+        nextJuryBtn.disabled = false;
+        if (currentJuryIndex >= juryVotingOrder.length) {
+            prepareTeleMode(false);
+        }
     }
 
-    async function revealNextTele() {
+    async function revealNextTele(fromAutoPlay = false) {
         if (isAnimating) return;
         if (currentTeleIndex >= teleRows.length) {
             revealTeleBtn.style.display = 'none';
@@ -1066,75 +1618,98 @@ export function startClassicDynamicVoting() {
         isAnimating = true;
         revealTeleBtn.disabled = true;
         const token = activeRevealToken;
+        const profile = getActiveProfile(fromAutoPlay);
 
         const telePoints = results[country].teleTotal;
-        escScoreBoard[country].telePoints = telePoints;
-        escScoreBoard[country].totalPoints = escScoreBoard[country].juryPoints + telePoints;
         const dbg = document.getElementById('debugInfo');
-        if (dbg) dbg.textContent = `Televote Reveal: ${country} (${currentTeleIndex + 1}/${teleRows.length})`;
+        if (dbg) dbg.textContent = `Televote Reveal: ${country} (+${telePoints} pts) (${currentTeleIndex + 1}/${teleRows.length})`;
 
+        tbody.querySelectorAll('tr.current-televote').forEach(r => r.classList.remove('current-televote'));
         row.classList.add('current-televote');
-        await utils.delay(900);
+
+        const teleEl = row.querySelector('.tele-points');
+        const totalEl = row.querySelector('.total-column');
+        if (teleEl) {
+            teleEl.textContent = `+${telePoints}`;
+            triggerMicroAnim(teleEl, 'vote-pop');
+        }
+
+        const leadOk = await waitBoardDelay(profile.teleLeadMs, token);
+        if (!leadOk || token !== activeRevealToken) return;
+
+        const prevTele = escScoreBoard[country].telePoints;
+        const prevTotal = escScoreBoard[country].totalPoints;
+        const nextTotal = escScoreBoard[country].juryPoints + telePoints;
+
+        escScoreBoard[country].telePoints = telePoints;
+        escScoreBoard[country].totalPoints = nextTotal;
+
+        teleEl?.classList.add('tele-points-revealed');
+        row.querySelector('.receiving-country')?.classList.add('tele-points-revealed');
+        if (telePoints > 0) {
+            triggerMicroAnim(totalEl, 'score-pulse');
+        }
+
+        await Promise.all([
+            animateNumber(teleEl, prevTele, telePoints, profile.teleCountUpMs, token),
+            animateNumber(totalEl, prevTotal, nextTotal, profile.teleCountUpMs, token)
+        ]);
         if (token !== activeRevealToken) return;
 
-        row.querySelector('.tele-points')?.classList.add('tele-points-revealed', 'fade-in');
-        row.querySelector('.receiving-country')?.classList.add('tele-points-revealed', 'fade-in');
-        row.classList.add('highlight');
         row.classList.remove('current-televote');
-
-        await utils.delay(600);
-        if (token !== activeRevealToken) return;
-
-        row.classList.remove('highlight');
         if (currentTeleIndex >= teleRows.length - 1) {
             isVotingComplete = true;
         }
-        updateTable(() => {
-            currentTeleIndex++;
-            isAnimating = false;
-            revealTeleBtn.disabled = false;
-            if (currentTeleIndex >= teleRows.length) {
-                revealTeleBtn.style.display = 'none';
-                if (dbg) dbg.textContent = 'Voting Complete';
-                controls.stop();
-            }
-        });
+
+        const flipOk = await updateTableAsync(token, profile.flipMs, true);
+        if (!flipOk || token !== activeRevealToken) return;
+
+        currentTeleIndex++;
+        isAnimating = false;
+        revealTeleBtn.disabled = false;
+        if (currentTeleIndex >= teleRows.length) {
+            revealTeleBtn.style.display = 'none';
+            if (dbg) dbg.textContent = 'Voting Complete';
+            controls.stop();
+        }
     }
 
     const controls = buildAutoPlayBar({
         canContinue: () => !isTelevotingMode || currentTeleIndex < teleRows.length,
-        onStep: () => {
+        onStep: async (fromAutoPlay) => {
             if (currentJuryIndex < juryVotingOrder.length) {
-                revealNextJury();
+                await revealNextJury(fromAutoPlay);
             } else {
-                if (!isTelevotingMode) prepareTeleMode();
-                revealNextTele();
+                if (!isTelevotingMode) prepareTeleMode(false);
+                await revealNextTele(fromAutoPlay);
             }
         },
         onSkipToTele: () => {
             activeRevealToken++;
+            cancelActiveNumberTweens();
             clearBoardTimers();
-            tbody.querySelectorAll('tr').forEach(r => r.classList.remove('current-televote', 'highlight'));
+            clearClassicTransient();
             while (currentJuryIndex < juryVotingOrder.length) {
-                applyVoterColumn(juryVotingOrder[currentJuryIndex]);
+                applyVoterColumnImmediate(juryVotingOrder[currentJuryIndex]);
                 currentJuryIndex++;
             }
             isAnimating = false;
             nextJuryBtn.disabled = false;
             updateTable(() => {
-                prepareTeleMode();
+                prepareTeleMode(false);
                 document.getElementById('debugInfo').textContent = 'All jury votes revealed — ready for Televoting';
-            }, true);
+            }, true, 0, true);
         },
         onRevealAll: () => {
             activeRevealToken++;
+            cancelActiveNumberTweens();
             clearBoardTimers();
-            tbody.querySelectorAll('tr').forEach(r => r.classList.remove('current-televote', 'highlight'));
+            clearClassicTransient();
             while (currentJuryIndex < juryVotingOrder.length) {
-                applyVoterColumn(juryVotingOrder[currentJuryIndex]);
+                applyVoterColumnImmediate(juryVotingOrder[currentJuryIndex]);
                 currentJuryIndex++;
             }
-            prepareTeleMode();
+            prepareTeleMode(false);
             while (currentTeleIndex < teleRows.length) {
                 const r = teleRows[currentTeleIndex];
                 const c = r.dataset.country;
@@ -1151,18 +1726,22 @@ export function startClassicDynamicVoting() {
             revealTeleBtn.disabled = false;
             revealTeleBtn.style.display = 'none';
             document.getElementById('debugInfo').textContent = 'Voting Complete';
-            updateTable(null, true);
+            updateTable(null, true, 0, true);
         }
     });
 
     boardWrapper.querySelector('h2')?.insertAdjacentElement('afterend', controls.bar);
-    nextJuryBtn.addEventListener('click', revealNextJury);
+    nextJuryBtn.addEventListener('click', () => revealNextJury(false));
     revealTeleBtn.addEventListener('click', () => {
-        if (!isTelevotingMode) prepareTeleMode();
-        revealNextTele();
+        if (!isTelevotingMode) prepareTeleMode(false);
+        revealNextTele(false);
     });
 
-    updateTable(null, true);
+    updateTable(null, true, 0, true);
+    if (juryVotingOrder.length === 0) {
+        prepareTeleMode(true);
+    }
+
     state.activeExportTarget = dynamicVotingArea;
     dynamicVotingArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

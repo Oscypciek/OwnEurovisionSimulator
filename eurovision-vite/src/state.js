@@ -24,6 +24,7 @@ export const state = {
     currentSemiFinal: 1,
     selectedVotingSystem: 'current',
     activeExportTarget: null,
+    autoQualifiers: new Set(),
     includeROTW: false,
     simulateRunningOrder: false,
     playerVote: {

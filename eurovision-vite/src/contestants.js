@@ -53,6 +53,18 @@ function validateOddsDifference(event) {
     }
 }
 
+export function syncAutoQualifiersState() {
+    const aqSet = new Set();
+    document.querySelectorAll('.selection-table .country-checkbox:checked').forEach(cb => {
+        const aqCb = cb.closest('.checkbox-container')?.querySelector('.aq-checkbox');
+        if (aqCb && aqCb.checked && !aqCb.disabled) {
+            aqSet.add(cb.value);
+        }
+    });
+    state.autoQualifiers = aqSet;
+    return aqSet;
+}
+
 export function updateAQCheckboxStatus() {
     const totalSelectedCountries = document.querySelectorAll('.selection-table .country-checkbox:checked').length;
     const shouldEnableAQ = totalSelectedCountries >= 27;
@@ -68,6 +80,8 @@ export function updateAQCheckboxStatus() {
             aqCheckbox.checked = false;
         }
     });
+
+    syncAutoQualifiersState();
 
     const selectedCountElement = document.getElementById('selectedCount');
     if (!selectedCountElement) return;
@@ -222,13 +236,31 @@ export function createCountryTable(containerId, countries) {
             const aqCb = td.querySelector('.aq-checkbox');
             aqCb.value = countryName;
             aqCb.disabled = true;
+            aqCb.addEventListener('change', syncAutoQualifiersState);
 
             const nameSpan = td.querySelector('.country-name');
             nameSpan.textContent = countryName + ' ';
             nameSpan.appendChild(utils.makeFlagSpan(countryName, 'ms-2'));
 
-            td.querySelector('.genre-select').innerHTML = genreOptions;
-            td.querySelector('.scenography-select').innerHTML = scenoOptions;
+            const genreSelect = td.querySelector('.genre-select');
+            genreSelect.innerHTML = genreOptions;
+            if (state.genres.length > 0) {
+                genreSelect.selectedIndex = Math.floor(Math.random() * state.genres.length);
+            }
+            genreSelect.dataset.userEdited = '0';
+            genreSelect.addEventListener('change', () => {
+                genreSelect.dataset.userEdited = '1';
+            });
+
+            const scenoSelect = td.querySelector('.scenography-select');
+            scenoSelect.innerHTML = scenoOptions;
+            if (state.scenographies.length > 0) {
+                scenoSelect.selectedIndex = Math.floor(Math.random() * state.scenographies.length);
+            }
+            scenoSelect.dataset.userEdited = '0';
+            scenoSelect.addEventListener('change', () => {
+                scenoSelect.dataset.userEdited = '1';
+            });
             row.appendChild(td);
         }
         frag.appendChild(row);
@@ -275,17 +307,21 @@ function randomizeScenographyLikeability() {
     updateScenographyLikeabilityUI();
 }
 
-export function randomizeGenres() {
+export function randomizeGenres({ onlyUnedited = false } = {}) {
     if (state.genres.length === 0) return;
     document.querySelectorAll('.genre-select').forEach(select => {
+        if (onlyUnedited && select.dataset.userEdited === '1') return;
         select.selectedIndex = Math.floor(Math.random() * state.genres.length);
+        if (!onlyUnedited) select.dataset.userEdited = '0';
     });
 }
 
-export function randomizeScenographies() {
+export function randomizeScenographies({ onlyUnedited = false } = {}) {
     if (state.scenographies.length === 0) return;
     document.querySelectorAll('.scenography-select').forEach(select => {
+        if (onlyUnedited && select.dataset.userEdited === '1') return;
         select.selectedIndex = Math.floor(Math.random() * state.scenographies.length);
+        if (!onlyUnedited) select.dataset.userEdited = '0';
     });
 }
 
@@ -473,7 +509,9 @@ function snapshotTableInputs(containerId) {
             juryOdds: td.querySelector('.jury-odds-input')?.value ?? '100',
             teleOdds: td.querySelector('.tele-odds-input')?.value ?? '100',
             genre: td.querySelector('.genre-select')?.value ?? '',
+            genreEdited: td.querySelector('.genre-select')?.dataset.userEdited ?? '0',
             scenography: td.querySelector('.scenography-select')?.value ?? '',
+            scenoEdited: td.querySelector('.scenography-select')?.dataset.userEdited ?? '0',
             songTitle: td.querySelector('.song-title-input')?.value ?? '',
             artistName: td.querySelector('.artist-name-input')?.value ?? '',
             language: td.querySelector('.language-select')?.value ?? ''
@@ -499,9 +537,15 @@ function restoreTableInputs(containerId, snapshot) {
         const teleIn = td.querySelector('.tele-odds-input');
         if (teleIn) teleIn.value = saved.teleOdds;
         const genreSel = td.querySelector('.genre-select');
-        if (genreSel && saved.genre) genreSel.value = saved.genre;
+        if (genreSel && saved.genre) {
+            genreSel.value = saved.genre;
+            genreSel.dataset.userEdited = saved.genreEdited ?? '0';
+        }
         const scenoSel = td.querySelector('.scenography-select');
-        if (scenoSel && saved.scenography) scenoSel.value = saved.scenography;
+        if (scenoSel && saved.scenography) {
+            scenoSel.value = saved.scenography;
+            scenoSel.dataset.userEdited = saved.scenoEdited ?? '0';
+        }
         const songIn = td.querySelector('.song-title-input');
         if (songIn) songIn.value = saved.songTitle;
         const artistIn = td.querySelector('.artist-name-input');
@@ -570,8 +614,8 @@ export function initContestants() {
         notifyAutosave();
     });
 
-    document.getElementById('randomizeGenresButton')?.addEventListener('click', randomizeGenres);
-    document.getElementById('randomizeScenographiesButton')?.addEventListener('click', randomizeScenographies);
+    document.getElementById('randomizeGenresButton')?.addEventListener('click', () => randomizeGenres());
+    document.getElementById('randomizeScenographiesButton')?.addEventListener('click', () => randomizeScenographies());
     document.getElementById('randomizeGenreLikeabilityButton')?.addEventListener('click', randomizeGenreLikeability);
     document.getElementById('randomizeScenographyLikeabilityButton')?.addEventListener('click', randomizeScenographyLikeability);
 
@@ -740,6 +784,7 @@ export function initContestants() {
             renderAllTables,
             createCountryTable,
             updateAQCheckboxStatus,
+            syncAutoQualifiersState,
             syncPlayerVoteUI,
             buildLikeabilityUI,
             updateGenreLikeabilityUI,
