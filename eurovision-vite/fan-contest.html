@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#131311">
+    <meta name="darkreader-lock">
+    <title>Eurovision Fan Contest (Beta) — Real-Song Community Editions</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flag-icon-css/3.5.0/css/flag-icon.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="./src/styles.css">
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="./src/fan-contest.js"></script>
+</head>
+
+<body class="dark-mode">
+    <a class="skip-link" href="#mainContent">Skip to main content</a>
+
+    <div class="eurovision-simulator">
+        <header class="app-header">
+            <div class="app-brand">
+                <div class="app-title-group">
+                    <h1 class="app-title">
+                        Eurovision Fan Contest
+                        <span class="badge bg-warning">BETA</span>
+                    </h1>
+                    <p class="fc-hero-subtitle">Real-song community editions with YouTube submissions, voting &amp; live scoreboard reveal</p>
+                </div>
+            </div>
+            <nav class="menu-utilities" aria-label="Utility navigation">
+                <a href="index.html?mode=simulator" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-sliders" aria-hidden="true"></i>Classic Simulator
+                </a>
+                <a href="index.html" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-house-door" aria-hidden="true"></i>Home
+                </a>
+                <button id="toggleFestiveMode" type="button" class="btn btn-outline-secondary btn-sm" title="Toggle winter snowfall and festive accents">
+                    <i class="bi bi-snow2" aria-hidden="true"></i>Winter OFF
+                </button>
+                <button id="toggleDarkMode" type="button" class="btn btn-outline-secondary btn-sm" title="Toggle light/dark theme">
+                    <i class="bi bi-sun-fill" aria-hidden="true"></i>Light mode
+                </button>
+            </nav>
+        </header>
+
+        <main id="mainContent">
+            <div class="alert alert-warning py-2 px-3 mb-4" role="alert">
+                <strong><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Beta Notice:</strong>
+                Fan Contest Mode is experimental — minor bugs or edge cases may still occur. Save your <strong>Host Code</strong> and <strong>Voter Code</strong> in case you switch devices or clear browser storage. Contests automatically expire after <strong>14 days</strong>.
+            </div>
+
+            <!-- Lobby: Browse + Create + Join -->
+            <div id="fcLobbyView">
+                <div class="row g-3">
+                    <div class="col-lg-7">
+                        <div class="fc-panel h-100">
+                            <h2 class="h5 fw-bold mb-3">Create New Fan Contest</h2>
+                            <div class="row g-2">
+                                <div class="col-md-7">
+                                    <label for="fcTitleInput" class="form-label">Contest Title</label>
+                                    <input type="text" id="fcTitleInput" class="form-control form-control-sm" maxlength="80" autocomplete="off" placeholder="e.g. Redditvision Edition #1">
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="fcVotingModeSelect" class="form-label">Voting Format</label>
+                                    <select id="fcVotingModeSelect" class="form-select form-select-sm">
+                                        <option value="both">Jury &amp; Televote (12–1 each)</option>
+                                        <option value="tele">Televote Only (12–1)</option>
+                                        <option value="jury">Jury Only (12–1)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-7">
+                                    <label for="fcThemeInput" class="form-label">Theme / Rules (optional)</label>
+                                    <input type="text" id="fcThemeInput" class="form-control form-control-sm" maxlength="140" autocomplete="off" placeholder="e.g. No former ESC entries, released after 2020">
+                                </div>
+                                <div class="col-md-5">
+                                    <label for="fcCustomHostCodeInput" class="form-label">Host Passcode (optional, min 6 chars)</label>
+                                    <input type="text" id="fcCustomHostCodeInput" class="form-control form-control-sm" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Leave blank for random code">
+                                </div>
+                                <div class="col-12 mt-2 d-flex flex-column gap-2">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="fcRequireApproval" checked>
+                                        <label class="form-check-label small" for="fcRequireApproval">
+                                            Require host approval before submitted songs go public (recommended against trolls)
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="fcIsPublic" checked>
+                                        <label class="form-check-label small" for="fcIsPublic">
+                                            List on public <strong>Browse Contests</strong> (anyone can find and join/watch)
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="fcIsClosed">
+                                        <label class="form-check-label small" for="fcIsClosed">
+                                            <strong>Closed / Spectator-only</strong> (lock new entries — others can only watch &amp; listen)
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-12 mt-3">
+                                    <button id="fcCreateBtn" type="button" class="btn btn-primary btn-sm">
+                                        <i class="bi bi-plus-circle" aria-hidden="true"></i>Create Contest
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-5">
+                        <div class="fc-panel h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <h2 class="h5 fw-bold mb-3">Join by Code</h2>
+                                <label for="fcJoinCodeInput" class="form-label">Contest Code</label>
+                                <div class="d-flex gap-2 mb-2">
+                                    <input type="text" id="fcJoinCodeInput" class="form-control form-control-sm text-uppercase tabular-nums" maxlength="12" autocomplete="off" spellcheck="false" placeholder="e.g. ESC492">
+                                    <button id="fcJoinBtn" type="button" class="btn btn-success btn-sm">Open</button>
+                                </div>
+                                <small class="text-muted">Or open an invite link ending in <code>#contest=CODE</code>.</small>
+                            </div>
+                            <div id="fcRecentList" class="mt-3 small"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Public Browse List -->
+                <div id="fcBrowsePanel" class="fc-panel mt-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div>
+                            <h2 class="h5 m-0 fw-bold"><i class="bi bi-globe2 me-2" aria-hidden="true"></i>Browse Public Fan Contests</h2>
+                            <small class="text-muted">Every public edition appears here so anyone can join or spectate</small>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <input type="search" id="fcBrowseSearch" class="form-control form-control-sm" style="width: 210px;" autocomplete="off" placeholder="Filter by title or code…" aria-label="Filter public contests">
+                            <select id="fcBrowseFilter" class="form-select form-select-sm" style="width: auto;" aria-label="Contest status filter">
+                                <option value="all">All Public</option>
+                                <option value="open">Open to Join</option>
+                                <option value="spectate">Closed (Watch Only)</option>
+                                <option value="voting">Voting Live</option>
+                                <option value="finished">Finished</option>
+                            </select>
+                            <button id="fcBrowseRefreshBtn" type="button" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div id="fcBrowseList" aria-live="polite">
+                        <div class="text-center text-muted py-3">Loading public contests…</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Contest View -->
+            <div id="fcActiveView" class="fan-contest-card" style="display: none;">
+                <div class="fc-panel mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <h2 id="fcActiveTitle" class="h4 m-0 fw-bold"></h2>
+                                <span id="fcStatusBadge" class="badge"></span>
+                                <span id="fcClosedBadge" class="badge bg-secondary" style="display: none;"><i class="bi bi-eye-fill me-1" aria-hidden="true"></i>Closed · Watch Only</span>
+                                <span id="fcVisibilityBadge" class="badge bg-info"></span>
+                                <span class="badge bg-dark tabular-nums" id="fcCodeBadge"></span>
+                            </div>
+                            <div id="fcActiveTheme" class="text-muted small mt-1"></div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button id="fcCopyInviteBtn" type="button" class="btn btn-outline-secondary btn-sm"><i class="bi bi-link-45deg" aria-hidden="true"></i>Copy Invite Link</button>
+                            <button id="fcRefreshBtn" type="button" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Refresh</button>
+                            <button id="fcBackToLobbyBtn" type="button" class="btn btn-outline-secondary btn-sm">Back to Browse</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="fcSpectatorBanner" class="alert alert-info py-2 px-3 mb-3" style="display: none;">
+                    <i class="bi bi-eye-fill me-1" aria-hidden="true"></i>
+                    <strong>Spectator Mode:</strong> This contest is closed to new participants. You can watch &amp; listen to all submitted songs, track voting progress, and view final results.
+                </div>
+
+                <!-- Live Show / Export Bar (shown when contest is finished) -->
+                <div id="fcLiveShowBar" class="fc-panel mb-3" style="display: none;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <strong><i class="bi bi-broadcast me-1" aria-hidden="true"></i>Results &amp; Live Scoreboard Show:</strong>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button id="finaleButton" type="button" class="btn btn-success btn-sm" disabled><i class="bi bi-trophy-fill" aria-hidden="true"></i>Final Results</button>
+                            <button id="dynamicESCVotingButton" type="button" class="btn btn-warning btn-sm" disabled><i class="bi bi-music-note-beamed" aria-hidden="true"></i>ESC Voting</button>
+                            <button id="dynamicVotingButton" type="button" class="btn btn-warning btn-sm" disabled><i class="bi bi-mic-fill" aria-hidden="true"></i>Final Voting</button>
+                            <button id="exportCsvButton" type="button" class="btn btn-outline-secondary btn-sm" disabled><i class="bi bi-filetype-csv" aria-hidden="true"></i>Export CSV</button>
+                            <button id="exportPngButton" type="button" class="btn btn-outline-secondary btn-sm" disabled><i class="bi bi-image" aria-hidden="true"></i>Export PNG</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Host Controls -->
+                <div id="fcHostPanel" class="fc-panel fc-host-panel mb-3" style="display: none;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <h3 class="h6 m-0 fw-bold"><i class="bi bi-shield-lock-fill me-1" aria-hidden="true"></i>Host Controls</h3>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button id="fcRevealHostCodeBtn" type="button" class="btn btn-outline-secondary btn-sm">Show Host Code</button>
+                            <button id="fcCopyHostCodeBtn" type="button" class="btn btn-outline-secondary btn-sm">Copy Host Code</button>
+                            <button id="fcTogglePublicBtn" type="button" class="btn btn-outline-secondary btn-sm"></button>
+                            <button id="fcToggleClosedBtn" type="button" class="btn btn-outline-secondary btn-sm"></button>
+                            <button id="fcOpenSubmissionsBtn" type="button" class="btn btn-outline-secondary btn-sm" style="display: none;">Reopen Submissions</button>
+                            <button id="fcOpenVotingBtn" type="button" class="btn btn-warning btn-sm" style="display: none;"><i class="bi bi-unlock-fill" aria-hidden="true"></i>Start Voting Phase</button>
+                            <button id="fcFinishContestBtn" type="button" class="btn btn-success btn-sm" style="display: none;"><i class="bi bi-trophy-fill" aria-hidden="true"></i>Calculate &amp; Publish Results</button>
+                            <button id="fcDeleteContestBtn" type="button" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash-fill" aria-hidden="true"></i>Delete</button>
+                        </div>
+                    </div>
+                    <div id="fcHostCodeBox" class="small text-muted mb-2" style="display: none;">
+                        Host Recovery Code: <code id="fcHostCodeValue" class="user-select-all"></code> (keep private — use this if you clear your browser)
+                    </div>
+                    <div id="fcPendingWrap" style="display: none;">
+                        <div class="small fw-bold mb-2">Pending Submissions (Approve or Reject):</div>
+                        <div id="fcPendingList" class="d-flex flex-column gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- Embedded YouTube Player -->
+                <div id="fcPlayerBox" class="fc-panel mb-3" style="display: none;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong id="fcPlayerLabel">Now Playing</strong>
+                        <button id="fcClosePlayerBtn" type="button" class="btn btn-outline-secondary btn-sm">Close Player</button>
+                    </div>
+                    <div class="ratio ratio-16x9 fc-video-wrap">
+                        <iframe id="fcYoutubeIframe" title="YouTube song player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                    </div>
+                </div>
+
+                <!-- Submissions Form -->
+                <div id="fcSubmitPanel" class="fc-panel mb-3" style="display: none;">
+                    <h3 class="h5 fw-bold mb-3">Submit Your Song</h3>
+                    <div class="row g-2">
+                        <div class="col-md-3">
+                            <label for="fcCountrySelect" class="form-label">Claim Country</label>
+                            <select id="fcCountrySelect" class="form-select form-select-sm"></select>
+                        </div>
+                        <div class="col-md-2">
+                            <label for="fcSubmitterInput" class="form-label">Your Nick</label>
+                            <input type="text" id="fcSubmitterInput" class="form-control form-control-sm" maxlength="40" autocomplete="off" placeholder="u/name">
+                        </div>
+                        <div class="col-md-2">
+                            <label for="fcArtistInput" class="form-label">Artist</label>
+                            <input type="text" id="fcArtistInput" class="form-control form-control-sm" maxlength="80" autocomplete="off" placeholder="Artist name">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="fcSongInput" class="form-label">Song Title</label>
+                            <input type="text" id="fcSongInput" class="form-control form-control-sm" maxlength="100" autocomplete="off" placeholder="Song title">
+                        </div>
+                        <div class="col-md-2">
+                            <label for="fcGenreSelect" class="form-label">Genre</label>
+                            <select id="fcGenreSelect" class="form-select form-select-sm"></select>
+                        </div>
+                        <div class="col-md-9">
+                            <label for="fcYoutubeInput" class="form-label">YouTube URL or Video ID</label>
+                            <input type="url" id="fcYoutubeInput" class="form-control form-control-sm" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <button id="fcSubmitEntryBtn" type="button" class="btn btn-primary btn-sm w-100">
+                                <i class="bi bi-send-fill" aria-hidden="true"></i>Submit Entry
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- My Entry / Token Recovery -->
+                <div id="fcIdentityBar" class="fc-panel mb-3">
+                    <div id="fcMyEntryStatus" class="small"></div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                        <input type="text" id="fcRestoreTokenInput" class="form-control form-control-sm" style="max-width: 310px;" autocomplete="off" spellcheck="false" placeholder="Paste Host Passcode or Voter Code…" aria-label="Recovery passcode or voter code">
+                        <button id="fcRestoreTokenBtn" type="button" class="btn btn-outline-primary btn-sm">Apply Code</button>
+                    </div>
+                </div>
+
+                <!-- Voting Ballot Panel -->
+                <div id="fcVotePanel" class="fc-panel mb-3" style="display: none;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h3 class="h5 m-0 fw-bold">Cast Your Official Ballot</h3>
+                        <span id="fcVotingAsBadge" class="badge bg-primary"></span>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6" id="fcJuryCol">
+                            <h4 class="h6 fw-bold mb-2">Jury Top <span class="fc-max-slots">10</span></h4>
+                            <div id="fcJurySlots" class="player-vote-grid"></div>
+                        </div>
+                        <div class="col-md-6" id="fcTeleCol">
+                            <h4 class="h6 fw-bold mb-2">Televote Top <span class="fc-max-slots">10</span></h4>
+                            <div id="fcTeleSlots" class="player-vote-grid"></div>
+                        </div>
+                    </div>
+                    <div class="mt-3 d-flex flex-wrap align-items-center gap-2">
+                        <button id="fcSubmitBallotBtn" type="button" class="btn btn-primary btn-sm">
+                            <i class="bi bi-check2-circle" aria-hidden="true"></i>Save Official Ballot
+                        </button>
+                        <small class="text-muted">All slots must be filled. You cannot vote for your own entry.</small>
+                    </div>
+                </div>
+
+                <!-- Lineup Table -->
+                <div class="fc-panel mb-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h3 class="h5 m-0 fw-bold">Contest Lineup (<span id="fcEntryCount">0</span>)</h3>
+                        <a id="fcPlaylistLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-danger btn-sm" style="display: none;">
+                            <i class="bi bi-youtube" aria-hidden="true"></i>Open Full YouTube Playlist
+                        </a>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-striped eurovision-table mb-0" id="fcEntriesTable">
+                            <thead>
+                                <tr>
+                                    <th>Country</th>
+                                    <th>Artist</th>
+                                    <th>Song Title</th>
+                                    <th>Genre</th>
+                                    <th>Participant</th>
+                                    <th>Listen</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="dynamicVotingArea" aria-live="polite"></div>
+            <div id="chartContainer" aria-live="polite"></div>
+            <div id="results" aria-live="polite"></div>
+        </main>
+
+        <!-- Templates needed by results.js & dynamic-voting.js -->
+        <template id="tpl-result-row">
+            <tr>
+                <td class="rank-col"></td>
+                <td><span class="country-label"></span><span class="flag-icon ms-2"></span></td>
+                <td class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre-col"></td>
+                <td class="sceno-col">Minimal</td>
+                <td class="points jury-pts-col"></td>
+                <td class="points tele-pts-col"></td>
+                <td class="points total-pts-col"></td>
+                <td class="placement jury-place-col"></td>
+                <td class="placement tele-place-col"></td>
+            </tr>
+        </template>
+
+        <template id="tpl-voting-chart">
+            <div class="table-responsive">
+                <table class="table table-striped eurovision-table">
+                    <thead><tr><th class="recv-header">Receiving Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th class="voter-headers"></th><th>Total</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </template>
+
+        <template id="tpl-voter-header">
+            <th class="rotate-header"><div class="country-name"></div><div class="flag-container"><span class="flag-icon"></span></div></th>
+        </template>
+
+        <template id="tpl-chart-row">
+            <tr>
+                <td class="receiving-country"><span class="recv-name"></span><span class="flag-icon"></span></td>
+                <td class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre-col"></td>
+                <td class="vote-cells"></td>
+                <td class="total-column"></td>
+            </tr>
+        </template>
+
+        <template id="tpl-dyn-esc-table">
+            <div>
+                <h2 class="results-headline">Dynamic ESC Voting Simulation</h2>
+                <div id="votingHeader"></div>
+                <div class="row g-3" id="tableContainer">
+                    <div class="col-xl-6 table-column" id="leftTable"><div class="table-responsive"><table class="table table-striped eurovision-table" id="topHalfTable"><thead><tr><th>Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th class="current-jury-header">Vote</th><th>Jury</th><th>Tele</th><th>Total</th></tr></thead><tbody></tbody></table></div></div>
+                    <div class="col-xl-6 table-column" id="rightTable"><div class="table-responsive"><table class="table table-striped eurovision-table" id="bottomHalfTable"><thead><tr><th>Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th class="current-jury-header">Vote</th><th>Jury</th><th>Tele</th><th>Total</th></tr></thead><tbody></tbody></table></div></div>
+                </div>
+                <button id="nextVoteButton" type="button" class="btn btn-primary reveal-button">Next Vote</button>
+            </div>
+        </template>
+
+        <template id="tpl-dyn-esc-row">
+            <tr data-country="">
+                <td class="rank"></td>
+                <td class="receiving-country"><span class="cname"></span><span class="flag-icon"></span></td>
+                <td class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre"></td>
+                <td class="current-jury"></td>
+                <td class="jury-points">0</td>
+                <td class="tele-points">0</td>
+                <td class="total-column">0</td>
+            </tr>
+        </template>
+
+        <template id="tpl-dyn-voting-table">
+            <div>
+                <h2 class="results-headline">Dynamic Voting Simulation</h2>
+                <div class="table-responsive"><table class="table table-striped eurovision-table"><thead><tr><th>Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th>Jury</th><th class="voter-headers-dyn"></th><th>Tele</th><th>Total</th></tr></thead><tbody></tbody></table></div>
+                <button id="nextJuryButton" type="button" class="btn btn-primary reveal-button">Reveal Next Jury</button>
+                <button id="revealTelevotingButton" type="button" class="btn btn-success reveal-button" style="display: none;">Reveal Televoting</button>
+                <div id="debugInfo" class="mt-3" aria-live="polite"></div>
+            </div>
+        </template>
+
+        <template id="tpl-dyn-voting-row">
+            <tr data-country="">
+                <td class="rank"></td>
+                <td class="receiving-country"><span class="cname"></span><span class="flag-icon"></span></td>
+                <td class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre"></td>
+                <td class="jury-points">0</td>
+                <td class="vote-cells-dyn"></td>
+                <td class="tele-points">0</td>
+                <td class="total-column">0</td>
+            </tr>
+        </template>
+
+        <footer class="text-center app-footer">
+            Eurovision Fan Contest (Beta) — <a href="index.html?mode=simulator">Switch to Classic Simulator</a>
+        </footer>
+    </div>
+</body>
+
+</html>
