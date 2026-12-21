@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#131311">
+    <meta name="darkreader-lock">
+    <title>Eurovision Simulator — Broadcast Edition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flag-icon-css/3.5.0/css/flag-icon.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
+  <script type="module" crossorigin src="./assets/main-B1rpxOe4.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/dynamic-voting-C6Nry3SS.js">
+  <link rel="stylesheet" crossorigin href="./assets/dynamic-voting-DBO-lxyB.css">
+</head>
+
+<body class="dark-mode">
+    <a class="skip-link" href="#mainContent">Skip to main content</a>
+
+    <!-- Welcome Modal -->
+    <div class="modal fade" id="welcomeModal" tabindex="-1" aria-labelledby="welcomeModalLabel" aria-hidden="true"
+        data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="welcomeModalLabel">Welcome to Eurovision Simulator</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <h4 class="h5 fw-bold mb-3">Build your own contest, run the live broadcast</h4>
+                    <p class="mb-3">
+                        Select 11 to 50 countries, tune Jury and Televote odds, stage running orders, cast your own 12–1 ballot, and reveal Semi-Finals and Grand Final results live.
+                    </p>
+                    <p class="text-muted mb-4">
+                        Join the r/YourOwnESC community to share your simulations, compare results, and connect with other Eurovision fans.
+                    </p>
+                    <a href="https://www.reddit.com/r/YourOwnESC/" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary w-100 mb-3">
+                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>Visit r/YourOwnESC
+                    </a>
+                    <p class="text-muted small mb-0 text-center">
+                        This notice appears once on your first visit.
+                    </p>
+                </div>
+                <div class="modal-footer justify-content-end">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Start Simulating</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="eurovision-simulator">
+        <!-- Broadcast Header -->
+        <header class="app-header">
+            <div class="app-brand">
+                <div class="app-title-group">
+                    <h1 class="app-title">Eurovision Simulator</h1>
+                    <p class="app-subtitle">Live broadcast contest engine · v1.5.0</p>
+                </div>
+            </div>
+            <nav class="menu-utilities" aria-label="Utility navigation">
+                <button id="showModeChooserBtn" type="button" class="btn btn-sm btn-outline-secondary" title="Back to mode selection">
+                    <i class="bi bi-house-door" aria-hidden="true"></i>Home
+                </button>
+                <a href="fan-contest.html" class="btn btn-sm btn-outline-secondary" title="Open the separate Fan Contest page (Beta)">
+                    <i class="bi bi-vinyl-fill" aria-hidden="true"></i>Fan Contest <span class="badge bg-warning">BETA</span>
+                </a>
+                <button id="toggleLeaderboardBtn" type="button" class="btn btn-sm btn-outline-secondary" title="Show or hide global leaderboard">
+                    <i class="bi bi-trophy-fill" aria-hidden="true"></i>Leaderboard
+                </button>
+                <button id="instructionsButton" type="button" class="btn btn-sm btn-outline-secondary" title="How this simulator works">
+                    <i class="bi bi-question-circle" aria-hidden="true"></i>Help
+                </button>
+                <button id="whatsNewButton" type="button" class="btn btn-sm btn-outline-secondary" title="See what is new in this version">
+                    <i class="bi bi-megaphone-fill" aria-hidden="true"></i>Changelog
+                </button>
+                <button id="toggleFestiveMode" type="button" class="btn btn-sm btn-outline-secondary" title="Toggle winter snowfall and lights">
+                    <i class="bi bi-snow2" aria-hidden="true"></i>Winter OFF
+                </button>
+                <button id="toggleDarkMode" type="button" class="btn btn-sm btn-outline-secondary" title="Toggle light/dark theme">
+                    <i class="bi bi-sun-fill" aria-hidden="true"></i>Light mode
+                </button>
+            </nav>
+        </header>
+
+        <main id="mainContent">
+            <!-- Entry Mode Picker (shown on initial load when no direct hash or ?mode=simulator) -->
+            <section id="modeChooser" class="mode-chooser-screen" style="display: none;" aria-labelledby="modeChooserTitle">
+                <div class="mode-chooser-hero">
+                    <div class="mode-chooser-lead">
+                        <h2 id="modeChooserTitle">Choose your broadcast desk</h2>
+                        <p>Run a full AI-powered Eurovision edition locally, or host real-song community contests with friends and live voting reveals.</p>
+                    </div>
+                    <div class="mode-chooser-grid">
+                        <article class="mode-option-card">
+                            <div>
+                                <div class="mode-option-icon mode-option-icon--primary mb-3" aria-hidden="true">
+                                    <i class="bi bi-sliders"></i>
+                                </div>
+                                <h3>Classic Simulator</h3>
+                                <p>
+                                    Select 11–50 countries or custom entries, dial in Jury and Televote odds, assign staging and genres, cast your own ballot, and reveal Semi-Finals plus the Grand Final.
+                                </p>
+                                <ul class="mode-option-features">
+                                    <li><i class="bi bi-check2" aria-hidden="true"></i>Built-in 2025 &amp; 2026 rosters + 1956–2024 dataset</li>
+                                    <li><i class="bi bi-check2" aria-hidden="true"></i>Interactive split scoreboard &amp; auto-play reveal</li>
+                                    <li><i class="bi bi-check2" aria-hidden="true"></i>Shareable URLs, JSON scenarios, CSV &amp; PNG exports</li>
+                                </ul>
+                            </div>
+                            <button id="enterSimulatorBtn" type="button" class="btn btn-primary btn-lg w-100">
+                                <i class="bi bi-play-fill" aria-hidden="true"></i>Open Classic Simulator
+                            </button>
+                        </article>
+
+                        <article class="mode-option-card">
+                            <div>
+                                <div class="d-flex align-items-center justify-content-between mb-3">
+                                    <div class="mode-option-icon" aria-hidden="true">
+                                        <i class="bi bi-vinyl-fill"></i>
+                                    </div>
+                                    <span class="badge bg-warning">BETA</span>
+                                </div>
+                                <h3>Community Fan Contest</h3>
+                                <p>
+                                    Dedicated community space to browse public editions, submit real YouTube songs, vote with official 12–1 ballots, spectate closed editions, or host your own show.
+                                </p>
+                                <ul class="mode-option-features">
+                                    <li><i class="bi bi-check2" aria-hidden="true"></i>No accounts required — 6-character invite codes</li>
+                                    <li><i class="bi bi-check2" aria-hidden="true"></i>Embedded YouTube player &amp; 1-click full playlist</li>
+                                    <li><i class="bi bi-check2" aria-hidden="true"></i>Host approval queue &amp; live scoreboard reveal</li>
+                                </ul>
+                            </div>
+                            <a href="fan-contest.html" class="btn btn-outline-primary btn-lg w-100">
+                                <i class="bi bi-arrow-right" aria-hidden="true"></i>Open Fan Contest
+                            </a>
+                        </article>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Command Bar -->
+            <div id="menuCardRow">
+                <div class="card menu-card">
+                    <div class="card-body">
+                        <!-- Primary Run -->
+                        <div class="menu-section">
+                            <span class="menu-section-title"><i class="bi bi-play-circle" aria-hidden="true"></i>Run</span>
+                            <button id="generateButton" type="button" class="btn menu-btn-hero" title="Run the contest with the current settings">
+                                <i class="bi bi-play-fill" aria-hidden="true"></i>Generate
+                            </button>
+                            <button id="resetButton" type="button" class="btn btn-sm btn-outline-danger" title="Clear current results and re-enable the settings panel">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Reset
+                            </button>
+                        </div>
+
+                        <!-- View static results -->
+                        <div class="menu-section">
+                            <span class="menu-section-title"><i class="bi bi-table" aria-hidden="true"></i>Results</span>
+                            <button id="finaleButton" type="button" class="btn btn-sm btn-success" disabled title="Show the Grand Final results table and charts">
+                                <i class="bi bi-trophy-fill" aria-hidden="true"></i>Final
+                            </button>
+                            <button id="semiFinal1Button" type="button" class="btn btn-sm btn-secondary" disabled title="Show Semi-Final 1 results and charts">
+                                Semi 1
+                            </button>
+                            <button id="semiFinal2Button" type="button" class="btn btn-sm btn-secondary" disabled title="Show Semi-Final 2 results and charts">
+                                Semi 2
+                            </button>
+                        </div>
+
+                        <!-- Live broadcast -->
+                        <div class="menu-section">
+                            <span class="menu-section-title"><i class="bi bi-broadcast" aria-hidden="true"></i>Live</span>
+                            <button id="simulateSemiDrawButton" type="button" class="btn btn-sm btn-secondary" disabled title="Animate the semi-final allocation draw">
+                                <i class="bi bi-shuffle" aria-hidden="true"></i>Semi Draw
+                            </button>
+                            <button id="simulateButton" type="button" class="btn btn-sm btn-secondary" disabled title="Animate the live qualifier reveal of a semi-final">
+                                <i class="bi bi-tv" aria-hidden="true"></i>Semi-Final
+                            </button>
+                            <button id="dynamicVotingButton" type="button" class="btn btn-sm btn-warning" disabled title="Run the interactive Grand Final reveal (jury, then televoting)">
+                                <i class="bi bi-mic-fill" aria-hidden="true"></i>Final Voting
+                            </button>
+                            <button id="dynamicESCVotingButton" type="button" class="btn btn-sm btn-warning" disabled title="Full split-table ESC-style voting reveal">
+                                <i class="bi bi-music-note-beamed" aria-hidden="true"></i>ESC Voting
+                            </button>
+                        </div>
+
+                        <!-- Presets -->
+                        <div class="menu-section">
+                            <span class="menu-section-title"><i class="bi bi-stars" aria-hidden="true"></i>Presets</span>
+                            <button id="big5HostButton" type="button" class="btn btn-sm btn-secondary" title="Auto-select France, Germany, Italy, Spain, UK + a host country (marked AQ, fills out to 27)">
+                                Big 5 + Host
+                            </button>
+                            <button id="classic37Button" type="button" class="btn btn-sm btn-secondary" title="Classic 37-country ESC setup with randomized odds, genres and staging">
+                                Classic 37
+                            </button>
+                            <button id="randomEscButton" type="button" class="btn btn-sm btn-secondary" title="Randomly pick 26 active countries with randomized odds, genres and staging">
+                                <i class="bi bi-dice-5" aria-hidden="true"></i>Random 26
+                            </button>
+                        </div>
+
+                        <!-- Scenarios & Export -->
+                        <div class="menu-section">
+                            <span class="menu-section-title"><i class="bi bi-folder2" aria-hidden="true"></i>File</span>
+                            <button id="saveScenarioButton" type="button" class="btn btn-sm btn-secondary" title="Download the current setup as a JSON scenario file">
+                                <i class="bi bi-floppy" aria-hidden="true"></i>Save
+                            </button>
+                            <button id="loadScenarioButton" type="button" class="btn btn-sm btn-secondary" title="Load a scenario from a saved JSON file">
+                                <i class="bi bi-folder2-open" aria-hidden="true"></i>Load
+                            </button>
+                            <input type="file" id="loadScenarioInput" style="display: none;" accept=".json" aria-label="Load scenario JSON file">
+                            <button id="shareLinkButton" type="button" class="btn btn-sm btn-secondary" title="Copy a URL containing the current scenario">
+                                <i class="bi bi-share" aria-hidden="true"></i>Share
+                            </button>
+                            <button id="exportCsvButton" type="button" class="btn btn-sm btn-secondary" disabled title="Download the most recent final results as CSV">
+                                CSV
+                            </button>
+                            <button id="exportPngButton" type="button" class="btn btn-sm btn-secondary" disabled title="Save the currently visible results as PNG">
+                                PNG
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Voting Output -->
+            <div id="dynamicVotingArea" aria-live="polite"></div>
+
+            <!-- Global Leaderboard -->
+            <section id="leaderboardRow" class="mb-4" style="display: none;" aria-labelledby="leaderboardHeading">
+                <div class="card settings-card">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <h2 id="leaderboardHeading" class="h5 m-0 fw-bold">
+                                <i class="bi bi-trophy-fill me-2" style="color: var(--gold);" aria-hidden="true"></i>Global Leaderboard
+                            </h2>
+                            <small class="text-muted">Top 10 countries by wins across all simulations worldwide</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-secondary" id="totalSimsBadge">0 simulations</span>
+                            <button id="refreshLeaderboardBtn" type="button" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div id="leaderboardTable" class="mt-3" style="max-height: 420px; overflow-y: auto;">
+                        <div class="text-center text-muted py-4">Loading leaderboard…</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Main Configuration Workspace -->
+            <section id="settingsRow" aria-labelledby="settingsHeading">
+                <div class="card settings-card">
+                    <div class="workspace-header">
+                        <div>
+                            <h2 id="settingsHeading">Contest Setup &amp; Participating Countries</h2>
+                            <p>Select 11–50 countries (Semi-Finals activate at 27+). Lower odds indicate a stronger contender.</p>
+                        </div>
+                        <h3 id="selectedCount" class="status-empty">Total Selected Countries: 0/50</h3>
+                    </div>
+
+                    <div id="autosaveBanner" class="autosave-banner" style="display: none;" role="status" aria-live="polite">
+                        <span id="autosaveMessage">Saved session found from your previous visit.</span>
+                        <div class="d-flex gap-2">
+                            <button id="restoreAutosaveBtn" type="button" class="btn btn-primary btn-sm">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Restore Setup
+                            </button>
+                            <button id="dismissAutosaveBtn" type="button" class="btn btn-outline-secondary btn-sm">Dismiss</button>
+                        </div>
+                    </div>
+
+                    <div class="workspace-grid">
+                        <!-- Left Column: Roster Selection -->
+                        <div class="workspace-main">
+                            <div class="roster-toolbar">
+                                <div class="roster-toolbar-search">
+                                    <label for="countrySearch" class="form-label">Filter countries</label>
+                                    <input type="search" id="countrySearch" class="form-control" autocomplete="off" placeholder="Search across all categories…">
+                                </div>
+                                <div>
+                                    <label for="participantsYear" class="form-label">Year to load participants</label>
+                                    <input type="number" id="participantsYear" class="form-control tabular-nums" min="1956" max="2100" value="2025">
+                                </div>
+                                <button id="loadParticipantsButton" type="button" class="btn btn-warning">
+                                    <i class="bi bi-download" aria-hidden="true"></i>Load Year
+                                </button>
+                            </div>
+                            <p class="text-muted small mb-3" id="countrySearchHint">Built-in rosters available for 2025 &amp; 2026; historical years (1956–2024) load from the Eurovision dataset.</p>
+
+                            <div class="accordion" id="countryAccordion">
+                                <!-- Current Contestants -->
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="headingCurrent">
+                                        <button class="accordion-button" type="button" data-bs-toggle="collapse"
+                                            data-bs-target="#collapseCurrent" aria-expanded="true"
+                                            aria-controls="collapseCurrent">
+                                            Current Contestants
+                                        </button>
+                                    </h2>
+                                    <div id="collapseCurrent" class="accordion-collapse collapse show"
+                                        aria-labelledby="headingCurrent" data-bs-parent="#countryAccordion">
+                                        <div class="accordion-body">
+                                            <div class="roster-scroll">
+                                                <table id="currentContestants" class="selection-table"></table>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                                <button id="selectAllCurrent" type="button" class="btn btn-sm btn-outline-primary">Select All Current</button>
+                                                <button id="unselectAllCurrent" type="button" class="btn btn-sm btn-outline-secondary">Unselect All Current</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Non-Current Contestants -->
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="headingOld">
+                                        <button class="accordion-button collapsed" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#collapseOld"
+                                            aria-expanded="false" aria-controls="collapseOld">
+                                            Non-Current Contestants
+                                        </button>
+                                    </h2>
+                                    <div id="collapseOld" class="accordion-collapse collapse"
+                                        aria-labelledby="headingOld" data-bs-parent="#countryAccordion">
+                                        <div class="accordion-body">
+                                            <div class="roster-scroll">
+                                                <table id="oldContestants" class="selection-table"></table>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                                <button id="selectAllOld" type="button" class="btn btn-sm btn-outline-primary">Select All Non-Current</button>
+                                                <button id="unselectAllOld" type="button" class="btn btn-sm btn-outline-secondary">Unselect All Non-Current</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Rest of Europe -->
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="headingRestEurope">
+                                        <button class="accordion-button collapsed" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#collapseRestEurope"
+                                            aria-expanded="false" aria-controls="collapseRestEurope">
+                                            Rest of Europe
+                                        </button>
+                                    </h2>
+                                    <div id="collapseRestEurope" class="accordion-collapse collapse"
+                                        aria-labelledby="headingRestEurope" data-bs-parent="#countryAccordion">
+                                        <div class="accordion-body">
+                                            <div class="roster-scroll">
+                                                <table id="restEuropeContestants" class="selection-table"></table>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                                <button id="selectAllRestOfEurope" type="button" class="btn btn-sm btn-outline-primary">Select All Rest of Europe</button>
+                                                <button id="unselectAllRestOfEurope" type="button" class="btn btn-sm btn-outline-secondary">Unselect All Rest of Europe</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- North America -->
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="headingNorthAmerica">
+                                        <button class="accordion-button collapsed" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#collapseNorthAmerica"
+                                            aria-expanded="false" aria-controls="collapseNorthAmerica">
+                                            North America
+                                        </button>
+                                    </h2>
+                                    <div id="collapseNorthAmerica" class="accordion-collapse collapse"
+                                        aria-labelledby="headingNorthAmerica" data-bs-parent="#countryAccordion">
+                                        <div class="accordion-body">
+                                            <div class="roster-scroll">
+                                                <table id="northAmericaContestants" class="selection-table"></table>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                                <button id="selectAllNorthAmerica" type="button" class="btn btn-sm btn-outline-primary">Select All North America</button>
+                                                <button id="unselectAllNorthAmerica" type="button" class="btn btn-sm btn-outline-secondary">Unselect All North America</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- South America -->
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="headingSouthAmerica">
+                                        <button class="accordion-button collapsed" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#collapseSouthAmerica"
+                                            aria-expanded="false" aria-controls="collapseSouthAmerica">
+                                            South America
+                                        </button>
+                                    </h2>
+                                    <div id="collapseSouthAmerica" class="accordion-collapse collapse"
+                                        aria-labelledby="headingSouthAmerica" data-bs-parent="#countryAccordion">
+                                        <div class="accordion-body">
+                                            <div class="roster-scroll">
+                                                <table id="southAmericaContestants" class="selection-table"></table>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                                <button id="selectAllSouthAmerica" type="button" class="btn btn-sm btn-outline-primary">Select All South America</button>
+                                                <button id="unselectAllSouthAmerica" type="button" class="btn btn-sm btn-outline-secondary">Unselect All South America</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Africa -->
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="headingAfrica">
+                                        <button class="accordion-button collapsed" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#collapseAfrica"
+                                            aria-expanded="false" aria-controls="collapseAfrica">
+                                            Africa
+                                        </button>
+                                    </h2>
+                                    <div id="collapseAfrica" class="accordion-collapse collapse"
+                                        aria-labelledby="headingAfrica" data-bs-parent="#countryAccordion">
+                                        <div class="accordion-body">
+                                            <div class="roster-scroll">
+                                                <table id="africaContestants" class="selection-table"></table>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                                <button id="selectAllAfrica" type="button" class="btn btn-sm btn-outline-primary">Select All Africa</button>
+                                                <button id="unselectAllAfrica" type="button" class="btn btn-sm btn-outline-secondary">Unselect All Africa</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Asia -->
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="headingAsia">
+                                        <button class="accordion-button collapsed" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#collapseAsia"
+                                            aria-expanded="false" aria-controls="collapseAsia">
+                                            Asia
+                                        </button>
+                                    </h2>
+                                    <div id="collapseAsia" class="accordion-collapse collapse"
+                                        aria-labelledby="headingAsia" data-bs-parent="#countryAccordion">
+                                        <div class="accordion-body">
+                                            <div class="roster-scroll">
+                                                <table id="asiaContestants" class="selection-table"></table>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                                <button id="selectAllAsia" type="button" class="btn btn-sm btn-outline-primary">Select All Asia</button>
+                                                <button id="unselectAllAsia" type="button" class="btn btn-sm btn-outline-secondary">Unselect All Asia</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Oceania -->
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="headingOceania">
+                                        <button class="accordion-button collapsed" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#collapseOceania"
+                                            aria-expanded="false" aria-controls="collapseOceania">
+                                            Oceania
+                                        </button>
+                                    </h2>
+                                    <div id="collapseOceania" class="accordion-collapse collapse"
+                                        aria-labelledby="headingOceania" data-bs-parent="#countryAccordion">
+                                        <div class="accordion-body">
+                                            <div class="roster-scroll">
+                                                <table id="oceaniaContestants" class="selection-table"></table>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                                <button id="selectAllOceania" type="button" class="btn btn-sm btn-outline-primary">Select All Oceania</button>
+                                                <button id="unselectAllOceania" type="button" class="btn btn-sm btn-outline-secondary">Unselect All Oceania</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Custom Contestants -->
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header" id="headingCustom">
+                                        <button class="accordion-button collapsed" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#collapseCustom"
+                                            aria-expanded="false" aria-controls="collapseCustom">
+                                            Custom Contestants
+                                        </button>
+                                    </h2>
+                                    <div id="collapseCustom" class="accordion-collapse collapse"
+                                        aria-labelledby="headingCustom" data-bs-parent="#countryAccordion">
+                                        <div class="accordion-body">
+                                            <div class="row g-4">
+                                                <div class="col-md-5">
+                                                    <div class="section-header">Custom Roster</div>
+                                                    <div class="roster-scroll" style="max-height: 340px;">
+                                                        <table id="customContestants" class="selection-table"></table>
+                                                    </div>
+                                                    <div class="d-flex flex-wrap gap-2 mt-3">
+                                                        <button id="selectAllCustom" type="button" class="btn btn-sm btn-outline-primary">Select All Custom</button>
+                                                        <button id="unselectAllCustom" type="button" class="btn btn-sm btn-outline-secondary">Unselect All Custom</button>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <div class="section-header">Add Contestant</div>
+                                                    <div class="custom-panel-box d-flex flex-column gap-2">
+                                                        <div>
+                                                            <label for="custom_name" class="form-label">Name</label>
+                                                            <input class="form-control form-control-sm" placeholder="e.g. Wakanda" id="custom_name" autocomplete="off">
+                                                        </div>
+                                                        <div>
+                                                            <label for="custom_code" class="form-label">ISO / Code</label>
+                                                            <input class="form-control form-control-sm" placeholder="e.g. ch" id="custom_code" autocomplete="off" spellcheck="false">
+                                                        </div>
+                                                        <div>
+                                                            <label for="custom_flag" class="form-label">Flag URL</label>
+                                                            <input class="form-control form-control-sm" type="url" placeholder="https://…" id="custom_flag" autocomplete="off" spellcheck="false">
+                                                        </div>
+                                                        <button type="button" class="btn btn-success btn-sm w-100 mt-1" id="add_contestant">
+                                                            <i class="bi bi-plus-lg" aria-hidden="true"></i>Add Contestant
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <div class="section-header">Import / Export</div>
+                                                    <div class="custom-panel-box d-flex flex-column gap-2">
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="export_custom">
+                                                            <i class="bi bi-clipboard" aria-hidden="true"></i>Export List
+                                                        </button>
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="import_custom">
+                                                            <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i>Import List
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Column: Inspector Sidebar (Hairline-Separated, Zero Nested Cards) -->
+                        <aside class="workspace-sidebar" aria-label="Simulation controls">
+                            <!-- Odds Controls -->
+                            <div class="inspector-section">
+                                <h3 class="inspector-heading">Odds Controls</h3>
+                                <p class="inspector-sub">Lower odds raise Jury &amp; Televote weights.</p>
+                                <div class="inspector-btn-grid mb-3">
+                                    <button id="randomizeButton" type="button" class="btn btn-sm btn-secondary">Randomize All</button>
+                                    <button id="defaultOddsButton" type="button" class="btn btn-sm btn-outline-secondary">Default (100)</button>
+                                    <button id="randomizeJuryButton" type="button" class="btn btn-sm btn-outline-secondary">Randomize Jury</button>
+                                    <button id="randomizeTeleButton" type="button" class="btn btn-sm btn-outline-secondary">Randomize Tele</button>
+                                </div>
+                                <div class="mb-2">
+                                    <label for="maxOddsDifference" class="form-label">Max Jury–Tele Odds Difference</label>
+                                    <input type="number" id="maxOddsDifference" class="form-control form-control-sm tabular-nums" value="75" min="0" max="499">
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <label for="minOdds" class="form-label">Min Odds</label>
+                                        <input type="number" id="minOdds" class="form-control form-control-sm tabular-nums" value="1" min="1" max="500">
+                                    </div>
+                                    <div class="col-6">
+                                        <label for="maxOdds" class="form-label">Max Odds</label>
+                                        <input type="number" id="maxOdds" class="form-control form-control-sm tabular-nums" value="500" min="1" max="500">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Randomize Metadata -->
+                            <div class="inspector-section">
+                                <h3 class="inspector-heading">Staging &amp; Genres</h3>
+                                <div class="inspector-btn-grid">
+                                    <button id="randomizeGenresButton" type="button" class="btn btn-sm btn-outline-secondary">Random Genres</button>
+                                    <button id="randomizeScenographiesButton" type="button" class="btn btn-sm btn-outline-secondary">Random Staging</button>
+                                    <button id="randomizeGenreLikeabilityButton" type="button" class="btn btn-sm btn-outline-secondary">Genre Taste</button>
+                                    <button id="randomizeScenographyLikeabilityButton" type="button" class="btn btn-sm btn-outline-secondary">Staging Taste</button>
+                                </div>
+                            </div>
+
+                            <!-- Broadcast Rules -->
+                            <div class="inspector-section">
+                                <h3 class="inspector-heading">Broadcast Format</h3>
+                                <div class="mb-3">
+                                    <label for="votingSystem" class="form-label">Voting System</label>
+                                    <select id="votingSystem" class="form-select form-select-sm">
+                                        <option value="current">1–8, 10, 12 with Jury in Semi-Finals</option>
+                                        <option value="noJurySemi">1–8, 10, 12 without Jury in Semi-Finals</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="revealTime" class="form-label">Qualifier countdown (seconds)</label>
+                                    <select id="revealTime" class="form-select form-select-sm tabular-nums">
+                                        <option value="5">5 seconds</option>
+                                        <option value="10" selected>10 seconds</option>
+                                        <option value="15">15 seconds</option>
+                                    </select>
+                                </div>
+                                <div class="d-flex flex-column gap-2">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="includeRotwCheckbox">
+                                        <label class="form-check-label" for="includeRotwCheckbox">
+                                            Include <strong>Rest of the World</strong> televote
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="simulateRunningOrderCheckbox">
+                                        <label class="form-check-label" for="simulateRunningOrderCheckbox">
+                                            Simulate <strong>Running Order</strong> slot bias
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="enablePlayerVoteCheckbox">
+                                        <label class="form-check-label" for="enablePlayerVoteCheckbox">
+                                            <strong>Cast My Own Votes</strong> (12–1 ballot)
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+
+                    <!-- Cast My Own Votes Expanded Panel (full-width below grid when enabled) -->
+                    <div id="playerVotePanel" style="display: none;">
+                        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+                            <div>
+                                <h3 class="inspector-heading mb-1">Your Official Ballot</h3>
+                                <p class="inspector-sub mb-0">Unfilled slots are automatically filled using the simulator odds.</p>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-end gap-2">
+                                <div>
+                                    <label for="playerVoteAs" class="form-label">Vote As</label>
+                                    <select id="playerVoteAs" class="form-select form-select-sm" style="min-width: 190px;">
+                                        <option value="__GUEST__">Guest Voter (Your Vote)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="playerVoteMode" class="form-label">Which Ballots</label>
+                                    <select id="playerVoteMode" class="form-select form-select-sm">
+                                        <option value="both">Jury &amp; Televote</option>
+                                        <option value="tele">Televote Only</option>
+                                        <option value="jury">Jury Only</option>
+                                    </select>
+                                </div>
+                                <button type="button" id="fillPlayerVotesBtn" class="btn btn-outline-primary btn-sm">Auto-fill empty</button>
+                                <button type="button" id="clearPlayerVotesBtn" class="btn btn-outline-secondary btn-sm">Clear</button>
+                            </div>
+                        </div>
+                        <div class="row g-4">
+                            <div class="col-md-6" id="playerJurySection">
+                                <h4 class="h6 fw-bold mb-2">Your Jury Top 10</h4>
+                                <div id="playerJurySlots" class="player-vote-grid"></div>
+                            </div>
+                            <div class="col-md-6" id="playerTeleSection">
+                                <h4 class="h6 fw-bold mb-2">Your Televote Top 10</h4>
+                                <div id="playerTeleSlots" class="player-vote-grid"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Likeability Grids -->
+                    <div class="likeability-section">
+                        <div class="likeability-grid-wrap">
+                            <div>
+                                <h3 class="inspector-heading">Genre Likeability</h3>
+                                <p class="inspector-sub">Scale 1 (least liked) to 5 (most liked). Higher ratings improve odds.</p>
+                                <div id="genreLikeability"></div>
+                            </div>
+                            <div>
+                                <h3 class="inspector-heading">Scenography Likeability</h3>
+                                <p class="inspector-sub">Scale 1 (least liked) to 5 (most liked). Higher ratings improve odds.</p>
+                                <div id="scenographyLikeability"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Results & Semi-Final Charts -->
+            <div id="chartContainer" aria-live="polite"></div>
+            <div id="results" aria-live="polite"></div>
+        </main>
+
+        <!-- Templates (preserved verbatim structure/classes for JS cloning) -->
+        <template id="tpl-country-row">
+            <tr>
+                <td>
+                    <div class="checkbox-container">
+                        <input class="form-check-input country-checkbox" type="checkbox" aria-label="Select country">
+                        <span class="aq-label">AQ</span>
+                        <input class="aq-checkbox" type="checkbox" title="Auto-qualifier" aria-label="Auto-qualifier">
+                        <span class="country-name"></span>
+                    </div>
+                    <div class="odds-inputs">
+                        <div class="odds-field" title="Jury odds">
+                            <span class="odds-prefix" aria-hidden="true">J</span>
+                            <input type="number" class="form-control jury-odds-input" min="1" max="500" value="100" placeholder="100" title="Jury odds" aria-label="Jury odds">
+                        </div>
+                        <div class="odds-field" title="Televote odds">
+                            <span class="odds-prefix" aria-hidden="true">T</span>
+                            <input type="number" class="form-control tele-odds-input" min="1" max="500" value="100" placeholder="100" title="Televote odds" aria-label="Televote odds">
+                        </div>
+                    </div>
+                    <select class="genre-select" aria-label="Genre"></select>
+                    <select class="scenography-select" aria-label="Scenography"></select>
+                    <div class="song-info-inputs">
+                        <input type="text" class="form-control song-title-input" placeholder="Song Title (optional)" aria-label="Song Title">
+                        <input type="text" class="form-control artist-name-input" placeholder="Artist Name (optional)" aria-label="Artist Name">
+                        <select class="form-control language-select" aria-label="Language">
+                            <option value="">Language (optional)</option>
+                            <option value="English">English</option>
+                            <option value="Native">Native Language</option>
+                            <option value="French">French</option>
+                            <option value="Italian">Italian</option>
+                            <option value="Spanish">Spanish</option>
+                            <option value="German">German</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </td>
+            </tr>
+        </template>
+
+        <template id="tpl-result-row">
+            <tr>
+                <td class="rank-col"></td>
+                <td><span class="country-label"></span><span class="flag-icon ms-2"></span></td>
+                <td class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre-col"></td>
+                <td class="sceno-col">Minimal</td>
+                <td class="points jury-pts-col"></td>
+                <td class="points tele-pts-col"></td>
+                <td class="points total-pts-col"></td>
+                <td class="placement jury-place-col"></td>
+                <td class="placement tele-place-col"></td>
+            </tr>
+        </template>
+
+        <template id="tpl-voting-chart">
+            <div class="table-responsive">
+                <table class="table table-striped eurovision-table">
+                    <thead><tr><th class="recv-header">Receiving Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th class="voter-headers"></th><th>Total</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </template>
+
+        <template id="tpl-voter-header">
+            <th class="rotate-header"><div class="country-name"></div><div class="flag-container"><span class="flag-icon"></span></div></th>
+        </template>
+
+        <template id="tpl-chart-row">
+            <tr>
+                <td class="receiving-country"><span class="recv-name"></span><span class="flag-icon"></span></td>
+                <td class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre-col"></td>
+                <td class="vote-cells"></td>
+                <td class="total-column"></td>
+            </tr>
+        </template>
+
+        <template id="tpl-dyn-esc-table">
+            <div>
+                <h2 class="results-headline">Dynamic ESC Voting Simulation</h2>
+                <div id="votingHeader"></div>
+                <div class="row g-3" id="tableContainer">
+                    <div class="col-xl-6 table-column" id="leftTable"><div class="table-responsive"><table class="table table-striped eurovision-table" id="topHalfTable"><thead><tr><th>Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th class="current-jury-header">Vote</th><th>Jury</th><th>Tele</th><th>Total</th></tr></thead><tbody></tbody></table></div></div>
+                    <div class="col-xl-6 table-column" id="rightTable"><div class="table-responsive"><table class="table table-striped eurovision-table" id="bottomHalfTable"><thead><tr><th>Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th class="current-jury-header">Vote</th><th>Jury</th><th>Tele</th><th>Total</th></tr></thead><tbody></tbody></table></div></div>
+                </div>
+                <button id="nextVoteButton" type="button" class="btn btn-primary reveal-button">Next Vote</button>
+            </div>
+        </template>
+
+        <template id="tpl-dyn-esc-row">
+            <tr data-country="">
+                <td class="rank"></td>
+                <td class="receiving-country"><span class="cname"></span><span class="flag-icon"></span></td>
+                <td class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre"></td>
+                <td class="current-jury"></td>
+                <td class="jury-points">0</td>
+                <td class="tele-points">0</td>
+                <td class="total-column">0</td>
+            </tr>
+        </template>
+
+        <template id="tpl-dyn-voting-table">
+            <div>
+                <h2 class="results-headline">Dynamic Voting Simulation</h2>
+                <div class="table-responsive"><table class="table table-striped eurovision-table"><thead><tr><th>Rank</th><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th><th>Jury</th><th class="voter-headers-dyn"></th><th>Tele</th><th>Total</th></tr></thead><tbody></tbody></table></div>
+                <button id="nextJuryButton" type="button" class="btn btn-primary reveal-button">Reveal Next Jury</button>
+                <button id="revealTelevotingButton" type="button" class="btn btn-success reveal-button" style="display: none;">Reveal Televoting</button>
+                <div id="debugInfo" class="mt-3" aria-live="polite"></div>
+            </div>
+        </template>
+
+        <template id="tpl-dyn-voting-row">
+            <tr data-country="">
+                <td class="rank"></td>
+                <td class="receiving-country"><span class="cname"></span><span class="flag-icon"></span></td>
+                <td class="song-col">-</td>
+                <td class="artist-col">-</td>
+                <td class="lang-col">-</td>
+                <td class="genre"></td>
+                <td class="jury-points">0</td>
+                <td class="vote-cells-dyn"></td>
+                <td class="tele-points">0</td>
+                <td class="total-column">0</td>
+            </tr>
+        </template>
+
+        <footer class="text-center app-footer">
+            Eurovision Simulator — v1.5.0
+        </footer>
+    </div>
+    <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "a691a7d81cf246acbafc593c28d0e6a8"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+
+</html>
