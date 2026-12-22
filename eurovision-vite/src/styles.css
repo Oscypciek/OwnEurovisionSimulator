@@ -4252,3 +4252,42 @@ body[data-has-custom-bg="1"] {
         padding: 0.6rem 0.7rem;
     }
 }
+
+/* Fan Contest Account Badges & Host Profile Links (v2.0.0) */
+.fc-hosting-as-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-pill);
+    background: var(--accent-tint);
+    border: 1px solid var(--accent-border);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+}
+
+.fc-host-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-decoration: none;
+    padding: 0.08rem 0.35rem;
+    border-radius: var(--radius-sm);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.fc-host-link:hover {
+    background: var(--bg-surface-hover);
+    color: var(--accent);
+}
+
+.fc-my-contest-pill {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

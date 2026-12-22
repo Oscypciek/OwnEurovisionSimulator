@@ -77,7 +77,7 @@ function extractBearerToken(request) {
     return match ? match[1] : null;
 }
 
-async function authenticateRequest(request, env) {
+export async function authenticateRequest(request, env) {
     const token = extractBearerToken(request);
     if (!token) return null;
 
@@ -982,39 +982,151 @@ async function handleListMyFanContests(request, env, json) {
     if (!auth) return json({ error: 'Unauthorized.' }, 401);
 
     const now = Date.now();
-    let rows = [];
+    const byCode = new Map();
+
+    const upsertItem = (item) => {
+        const code = String(item.contest_code || '').toUpperCase();
+        if (!code) return;
+        const prev = byCode.get(code);
+        if (!prev) {
+            byCode.set(code, { ...item, contest_code: code });
+            return;
+        }
+        // Host role takes precedence over participant/voter/spectator
+        const nextRole = prev.role === 'host' || item.role === 'host' ? 'host' : (prev.role || item.role);
+        byCode.set(code, {
+            contest_code: code,
+            role: nextRole,
+            contest_name: item.contest_name || prev.contest_name || '',
+            linked_at: Math.max(Number(prev.linked_at || 0), Number(item.linked_at || 0)),
+            status: item.status || prev.status || null,
+            expires_at: item.expires_at || prev.expires_at || null,
+            is_active: Boolean(item.is_active || prev.is_active),
+            host_username: item.host_username || prev.host_username || null,
+            host_avatar_flag: item.host_avatar_flag || prev.host_avatar_flag || null,
+            entry_count: Math.max(Number(prev.entry_count || 0), Number(item.entry_count || 0))
+        });
+    };
+
+    // 1. Linked rows from user_fan_contests (joined with live fan_contests & host user)
     try {
         const res = await env.DB.prepare(
             `SELECT ufc.contest_code, ufc.role, ufc.contest_name, ufc.linked_at,
-                    fc.title AS live_title, fc.status AS live_status, fc.expires_at AS live_expires_at
+                    fc.title AS live_title, fc.status AS live_status, fc.expires_at AS live_expires_at,
+                    hu.username AS host_username, hu.avatar_flag AS host_avatar_flag,
+                    (SELECT COUNT(*) FROM fan_entries fe WHERE fe.contest_code = ufc.contest_code AND fe.approved = 1) AS entry_count
              FROM user_fan_contests ufc
              LEFT JOIN fan_contests fc ON fc.code = ufc.contest_code
+             LEFT JOIN users hu ON hu.id = fc.host_user_id
              WHERE ufc.user_id = ?
              ORDER BY ufc.linked_at DESC
              LIMIT 100`
         ).bind(auth.user.id).all();
-        rows = res.results || [];
+        for (const r of res.results || []) {
+            upsertItem({
+                contest_code: r.contest_code,
+                role: r.role,
+                contest_name: r.live_title || r.contest_name || '',
+                linked_at: Number(r.linked_at),
+                status: r.live_status || null,
+                expires_at: r.live_expires_at ? Number(r.live_expires_at) : null,
+                is_active: Boolean(r.live_expires_at && Number(r.live_expires_at) > now),
+                host_username: r.host_username || null,
+                host_avatar_flag: r.host_avatar_flag || null,
+                entry_count: Number(r.entry_count || 0)
+            });
+        }
     } catch {
-        // Fallback if fan_contests table has not been initialized yet
-        const res = await env.DB.prepare(
-            `SELECT contest_code, role, contest_name, linked_at
-             FROM user_fan_contests
-             WHERE user_id = ?
-             ORDER BY linked_at DESC
-             LIMIT 100`
-        ).bind(auth.user.id).all();
-        rows = res.results || [];
+        // Fallback if host_user_id column or fan_contests table is not initialized yet
+        try {
+            const res = await env.DB.prepare(
+                `SELECT contest_code, role, contest_name, linked_at
+                 FROM user_fan_contests
+                 WHERE user_id = ?
+                 ORDER BY linked_at DESC
+                 LIMIT 100`
+            ).bind(auth.user.id).all();
+            for (const r of res.results || []) {
+                upsertItem({
+                    contest_code: r.contest_code,
+                    role: r.role,
+                    contest_name: r.contest_name || '',
+                    linked_at: Number(r.linked_at),
+                    status: null,
+                    expires_at: null,
+                    is_active: false
+                });
+            }
+        } catch {
+            // Ignore
+        }
     }
 
-    const contests = rows.map(r => ({
-        contest_code: r.contest_code,
-        role: r.role,
-        contest_name: r.live_title || r.contest_name || '',
-        linked_at: Number(r.linked_at),
-        status: r.live_status || null,
-        expires_at: r.live_expires_at ? Number(r.live_expires_at) : null,
-        is_active: Boolean(r.live_expires_at && Number(r.live_expires_at) > now)
-    }));
+    // 2. Direct hosted contests via fan_contests.host_user_id
+    try {
+        const hostedRes = await env.DB.prepare(
+            `SELECT fc.code, fc.title, fc.status, fc.created_at, fc.expires_at,
+                    hu.username AS host_username, hu.avatar_flag AS host_avatar_flag,
+                    (SELECT COUNT(*) FROM fan_entries fe WHERE fe.contest_code = fc.code AND fe.approved = 1) AS entry_count
+             FROM fan_contests fc
+             LEFT JOIN users hu ON hu.id = fc.host_user_id
+             WHERE fc.host_user_id = ?
+             ORDER BY fc.created_at DESC
+             LIMIT 100`
+        ).bind(auth.user.id).all();
+        for (const r of hostedRes.results || []) {
+            upsertItem({
+                contest_code: r.code,
+                role: 'host',
+                contest_name: r.title || '',
+                linked_at: Number(r.created_at),
+                status: r.status || null,
+                expires_at: r.expires_at ? Number(r.expires_at) : null,
+                is_active: Boolean(r.expires_at && Number(r.expires_at) > now),
+                host_username: r.host_username || auth.user.username,
+                host_avatar_flag: r.host_avatar_flag || auth.user.avatar_flag || 'eu',
+                entry_count: Number(r.entry_count || 0)
+            });
+        }
+    } catch {
+        // Column host_user_id may not exist yet on unmigrated DB
+    }
+
+    // 3. Direct participated contests via fan_entries.user_id
+    try {
+        const joinedRes = await env.DB.prepare(
+            `SELECT fe.contest_code, fe.created_at,
+                    fc.title, fc.status, fc.expires_at,
+                    hu.username AS host_username, hu.avatar_flag AS host_avatar_flag,
+                    (SELECT COUNT(*) FROM fan_entries fe2 WHERE fe2.contest_code = fe.contest_code AND fe2.approved = 1) AS entry_count
+             FROM fan_entries fe
+             JOIN fan_contests fc ON fc.code = fe.contest_code
+             LEFT JOIN users hu ON hu.id = fc.host_user_id
+             WHERE fe.user_id = ?
+             ORDER BY fe.created_at DESC
+             LIMIT 100`
+        ).bind(auth.user.id).all();
+        for (const r of joinedRes.results || []) {
+            upsertItem({
+                contest_code: r.contest_code,
+                role: 'participant',
+                contest_name: r.title || '',
+                linked_at: Number(r.created_at),
+                status: r.status || null,
+                expires_at: r.expires_at ? Number(r.expires_at) : null,
+                is_active: Boolean(r.expires_at && Number(r.expires_at) > now),
+                host_username: r.host_username || null,
+                host_avatar_flag: r.host_avatar_flag || null,
+                entry_count: Number(r.entry_count || 0)
+            });
+        }
+    } catch {
+        // Column user_id may not exist yet on unmigrated DB
+    }
+
+    const contests = Array.from(byCode.values())
+        .sort((a, b) => Number(b.linked_at || 0) - Number(a.linked_at || 0))
+        .slice(0, 100);
 
     return json({ contests });
 }

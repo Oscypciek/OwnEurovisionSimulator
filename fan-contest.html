@@ -16,9 +16,9 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
-  <script type="module" crossorigin src="./assets/fanContest-DMARgKZR.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/dynamic-voting-Duy-DjA2.js">
-  <link rel="stylesheet" crossorigin href="./assets/dynamic-voting-CWyChgqR.css">
+  <script type="module" crossorigin src="./assets/fanContest-BpUjiZcd.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/dynamic-voting-Ca7-fyi5.js">
+  <link rel="stylesheet" crossorigin href="./assets/dynamic-voting-DR66hNXG.css">
 </head>
 
 <body class="dark-mode">
@@ -61,9 +61,9 @@
         </header>
 
         <main id="mainContent">
-            <div class="alert alert-warning py-2 px-3 mb-4" role="alert">
+            <div id="fcBetaNotice" class="alert alert-warning py-2 px-3 mb-4" role="alert">
                 <strong><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Beta Notice:</strong>
-                Fan Contest Mode is experimental — minor bugs or edge cases may still occur. Save your <strong>Host Code</strong> and <strong>Voter Code</strong> in case you switch devices or clear browser storage. Contests automatically expire after <strong>14 days</strong>.
+                Fan Contest Mode is experimental — minor bugs or edge cases may still occur. Save your <strong>Host Code</strong> and <strong>Voter Code</strong> in case you switch devices or clear browser storage (or <strong>Sign In</strong> to sync automatically). Contests automatically expire after <strong>14 days</strong>.
             </div>
 
             <!-- Lobby: Browse + Create + Join -->
@@ -71,7 +71,10 @@
                 <div class="row g-3">
                     <div class="col-lg-7">
                         <div class="fc-panel h-100">
-                            <h2 class="h5 fw-bold mb-3">Create New Fan Contest</h2>
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <h2 class="h5 fw-bold m-0">Create New Fan Contest</h2>
+                                <span id="fcHostingAsBadge" class="fc-hosting-as-badge" style="display: none;"></span>
+                            </div>
                             <div class="row g-2">
                                 <div class="col-md-7">
                                     <label for="fcTitleInput" class="form-label">Contest Title</label>
@@ -85,13 +88,18 @@
                                         <option value="jury">Jury Only (12–1)</option>
                                     </select>
                                 </div>
-                                <div class="col-md-7">
+                                <div class="col-md-7" id="fcThemeCol">
                                     <label for="fcThemeInput" class="form-label">Theme / Rules (optional)</label>
                                     <input type="text" id="fcThemeInput" class="form-control form-control-sm" maxlength="140" autocomplete="off" placeholder="e.g. No former ESC entries, released after 2020">
                                 </div>
-                                <div class="col-md-5">
+                                <div class="col-md-5" id="fcHostPasscodeCol">
                                     <label for="fcCustomHostCodeInput" class="form-label">Host Passcode (optional, min 6 chars)</label>
                                     <input type="text" id="fcCustomHostCodeInput" class="form-control form-control-sm" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Leave blank for random code">
+                                </div>
+                                <div class="col-12" id="fcCoHostToggleRow" style="display: none;">
+                                    <button type="button" id="fcToggleCoHostPassBtn" class="btn btn-link btn-sm p-0 text-decoration-none">
+                                        <i class="bi bi-sliders me-1" aria-hidden="true"></i>Advanced / Co-host passcode (optional)
+                                    </button>
                                 </div>
                                 <div class="col-12 mt-2 d-flex flex-column gap-2">
                                     <div class="form-check">
@@ -178,6 +186,7 @@
                                 <span class="badge bg-dark tabular-nums" id="fcCodeBadge"></span>
                             </div>
                             <div id="fcActiveTheme" class="text-muted small mt-1"></div>
+                            <div id="fcActiveHostBadge" class="small mt-1" style="display: none;"></div>
                         </div>
                         <div class="d-flex flex-wrap gap-2">
                             <button id="fcCopyInviteBtn" type="button" class="btn btn-outline-secondary btn-sm"><i class="bi bi-link-45deg" aria-hidden="true"></i>Copy Invite Link</button>
@@ -279,8 +288,13 @@
 
                 <!-- My Entry / Token Recovery -->
                 <div id="fcIdentityBar" class="fc-panel mb-3">
-                    <div id="fcMyEntryStatus" class="small"></div>
-                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div id="fcMyEntryStatus" class="small"></div>
+                        <button type="button" id="fcRecoveryToggleBtn" class="btn btn-link btn-sm p-0 text-decoration-none" style="display: none;">
+                            <i class="bi bi-key me-1" aria-hidden="true"></i>Use co-host / guest code
+                        </button>
+                    </div>
+                    <div id="fcRecoveryInputRow" class="d-flex flex-wrap align-items-center gap-2 mt-2">
                         <input type="text" id="fcRestoreTokenInput" class="form-control form-control-sm" style="max-width: 310px;" autocomplete="off" spellcheck="false" placeholder="Paste Host Passcode or Voter Code…" aria-label="Recovery passcode or voter code">
                         <button id="fcRestoreTokenBtn" type="button" class="btn btn-outline-primary btn-sm">Apply Code</button>
                     </div>
@@ -438,7 +452,7 @@
         </template>
 
         <footer class="text-center app-footer">
-            Eurovision Fan Contest (Beta) — <a href="index.html?mode=simulator">Switch to Classic Simulator</a>
+            Eurovision Fan Contest (v2.0.0 · Beta) — <a href="index.html?mode=simulator">Switch to Classic Simulator</a>
         </footer>
     </div>
 </body>

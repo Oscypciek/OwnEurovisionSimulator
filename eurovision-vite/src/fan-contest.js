@@ -1,6 +1,14 @@
 import { API_BASE_URL, state, utils, ready, initState, loadData } from './state.js';
 import { initFestive } from './festive.js';
-import { initAuth, linkFanContest } from './auth.js';
+import {
+    initAuth,
+    authReady,
+    getAuthToken,
+    getCurrentUser,
+    isAuthenticated,
+    apiFetch as authApiFetch,
+    linkFanContest
+} from './auth.js';
 import { initAccountUI } from './account-ui.js';
 import { initThemeStudio } from './theme-studio.js';
 import { computeManualContestResults } from './voting.js';
@@ -21,6 +29,8 @@ let draftBallot = { jury: Array(10).fill(''), tele: Array(10).fill('') };
 let draftContestCode = '';
 let lastFinishedContestCode = '';
 let browseContestsCache = [];
+let cloudMyContestsCache = [];
+let coHostPassExpanded = false;
 
 function getApiBase() {
     return String(API_BASE_URL || '').trim().replace(/\/+$/, '');
@@ -80,35 +90,145 @@ function saveRecentContest(code, title) {
     }
 }
 
+function buildHostProfileLink(username, avatarFlag) {
+    const link = document.createElement('a');
+    link.href = `index.html?profile=${encodeURIComponent(username)}`;
+    link.className = 'fc-host-link';
+    link.title = `View @${username}'s public profile`;
+    const safeFlag = utils.sanitizeCssIdent(avatarFlag || 'eu') || 'eu';
+    link.innerHTML = `<span class="flag-icon flag-icon-${safeFlag}" aria-hidden="true"></span><span>@${utils.escapeHtml(username)}</span>`;
+    return link;
+}
+
 function renderRecentContests() {
     const container = document.getElementById('fcRecentList');
     if (!container) return;
     container.innerHTML = '';
-    let list = [];
+
+    let localList = [];
     try {
         const raw = localStorage.getItem(RECENT_KEY);
-        list = raw ? JSON.parse(raw) : [];
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) localList = parsed;
     } catch {
-        list = [];
+        localList = [];
     }
-    if (!Array.isArray(list) || list.length === 0) return;
+
+    const mergedMap = new Map();
+    if (isAuthenticated() && Array.isArray(cloudMyContestsCache)) {
+        for (const c of cloudMyContestsCache) {
+            if (!c || !c.contest_code) continue;
+            mergedMap.set(c.contest_code, {
+                code: c.contest_code,
+                title: c.contest_name || c.contest_code,
+                role: c.role || '',
+                status: c.status || '',
+                isCloud: true
+            });
+        }
+    }
+    for (const item of localList) {
+        if (!item || !item.code || mergedMap.has(item.code)) continue;
+        mergedMap.set(item.code, {
+            code: item.code,
+            title: item.title || item.code,
+            role: '',
+            status: '',
+            isCloud: false
+        });
+    }
+
+    const merged = Array.from(mergedMap.values()).slice(0, 8);
+    if (merged.length === 0) return;
 
     const lbl = document.createElement('div');
     lbl.className = 'text-muted fw-bold mb-1';
-    lbl.textContent = 'Recent Contests:';
+    lbl.textContent = isAuthenticated() && cloudMyContestsCache.length > 0
+        ? 'My Contests & Recent:'
+        : 'Recent Contests:';
     container.appendChild(lbl);
 
     const wrap = document.createElement('div');
     wrap.className = 'd-flex flex-wrap gap-1';
-    list.forEach(item => {
+    merged.forEach(item => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'btn btn-outline-secondary btn-sm';
-        btn.textContent = `${item.code} — ${item.title}`;
+        btn.className = 'btn btn-outline-secondary btn-sm fc-my-contest-pill';
+        if (item.role === 'host') {
+            btn.innerHTML = `<span class="badge bg-warning text-dark me-1">Host</span>${utils.escapeHtml(item.code)} — ${utils.escapeHtml(item.title)}`;
+        } else if (item.role) {
+            btn.innerHTML = `<span class="badge bg-primary me-1">Joined</span>${utils.escapeHtml(item.code)} — ${utils.escapeHtml(item.title)}`;
+        } else {
+            btn.textContent = `${item.code} — ${item.title}`;
+        }
         btn.addEventListener('click', () => openContest(item.code));
         wrap.appendChild(btn);
     });
     container.appendChild(wrap);
+}
+
+async function syncCloudMyContests() {
+    if (!isAuthenticated()) {
+        cloudMyContestsCache = [];
+        renderRecentContests();
+        return;
+    }
+    try {
+        const res = await authApiFetch('/api/fan-contests/mine');
+        cloudMyContestsCache = Array.isArray(res?.contests) ? res.contests : [];
+    } catch {
+        // Keep local fallback cleanly if offline
+    }
+    renderRecentContests();
+}
+
+function syncFanContestAccountUI() {
+    const user = getCurrentUser();
+    const authed = Boolean(user && isAuthenticated());
+
+    const betaNotice = document.getElementById('fcBetaNotice');
+    if (betaNotice) {
+        if (authed) {
+            betaNotice.className = 'alert alert-info py-2 px-3 mb-4';
+            betaNotice.innerHTML = `<strong><i class="bi bi-cloud-check-fill me-1" aria-hidden="true"></i>Account Sync Active:</strong> Signed in as <strong>@${utils.escapeHtml(user.username)}</strong> — your hosted Fan Contests, submissions, and votes sync automatically across devices (no manual codes needed). Contests expire after <strong>14 days</strong>.`;
+        } else {
+            betaNotice.className = 'alert alert-warning py-2 px-3 mb-4';
+            betaNotice.innerHTML = '<strong><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Beta Notice:</strong> Fan Contest Mode is experimental — minor bugs or edge cases may still occur. Save your <strong>Host Code</strong> and <strong>Voter Code</strong> in case you switch devices or clear browser storage (or <strong>Sign In</strong> to sync automatically). Contests automatically expire after <strong>14 days</strong>.';
+        }
+    }
+
+    const hostingAs = document.getElementById('fcHostingAsBadge');
+    if (hostingAs) {
+        if (authed) {
+            const safeFlag = utils.sanitizeCssIdent(user.avatar_flag || 'eu') || 'eu';
+            hostingAs.innerHTML = `Hosting as <span class="flag-icon flag-icon-${safeFlag} mx-1" aria-hidden="true"></span><strong>@${utils.escapeHtml(user.username)}</strong>`;
+            hostingAs.style.display = 'inline-flex';
+        } else {
+            hostingAs.style.display = 'none';
+        }
+    }
+
+    const passCol = document.getElementById('fcHostPasscodeCol');
+    const themeCol = document.getElementById('fcThemeCol');
+    const toggleRow = document.getElementById('fcCoHostToggleRow');
+    if (passCol && toggleRow) {
+        if (authed) {
+            toggleRow.style.display = '';
+            passCol.style.display = coHostPassExpanded ? '' : 'none';
+            if (themeCol) themeCol.className = coHostPassExpanded ? 'col-md-7' : 'col-12';
+        } else {
+            toggleRow.style.display = 'none';
+            passCol.style.display = '';
+            if (themeCol) themeCol.className = 'col-md-7';
+        }
+    }
+
+    const submitterInput = document.getElementById('fcSubmitterInput');
+    if (authed && submitterInput && !submitterInput.value.trim()) {
+        submitterInput.value = user.username;
+    }
+
+    renderRecentContests();
 }
 
 async function apiFetch(path, options = {}, codeForAuth = '') {
@@ -118,6 +238,10 @@ async function apiFetch(path, options = {}, codeForAuth = '') {
     const headers = { ...(options.headers || {}) };
     if (options.body && !headers['Content-Type']) {
         headers['Content-Type'] = 'application/json';
+    }
+    const bearer = getAuthToken();
+    if (bearer && !headers.Authorization) {
+        headers.Authorization = `Bearer ${bearer}`;
     }
     if (codeForAuth) {
         const ht = getHostToken(codeForAuth);
@@ -306,9 +430,19 @@ function renderHostControls(data) {
     const codeBox = document.getElementById('fcHostCodeBox');
     const codeVal = document.getElementById('fcHostCodeValue');
     const revealBtn = document.getElementById('fcRevealHostCodeBtn');
+    const copyHostBtn = document.getElementById('fcCopyHostCodeBtn');
+    const localHostToken = getHostToken(data.code);
     if (codeBox) codeBox.style.display = 'none';
-    if (codeVal) codeVal.textContent = getHostToken(data.code) || '(Admin)';
-    if (revealBtn) revealBtn.textContent = 'Show Host Code';
+    if (codeVal) {
+        codeVal.textContent = localHostToken || (data.isAccountHost ? 'Managed via your signed-in account' : '(Admin)');
+    }
+    if (revealBtn) {
+        revealBtn.textContent = 'Show Host Code';
+        revealBtn.style.display = localHostToken ? '' : 'none';
+    }
+    if (copyHostBtn) {
+        copyHostBtn.style.display = localHostToken ? '' : 'none';
+    }
 
     const pendingWrap = document.getElementById('fcPendingWrap');
     const pendingList = document.getElementById('fcPendingList');
@@ -543,6 +677,18 @@ function renderContest(data) {
     const themeEl = document.getElementById('fcActiveTheme');
     themeEl.textContent = data.theme ? `Rules / Theme: ${data.theme}` : 'Open Fan Contest';
 
+    const hostBadgeEl = document.getElementById('fcActiveHostBadge');
+    if (hostBadgeEl) {
+        if (data.host_username) {
+            hostBadgeEl.innerHTML = '';
+            hostBadgeEl.appendChild(document.createTextNode('Hosted by '));
+            hostBadgeEl.appendChild(buildHostProfileLink(data.host_username, data.host_avatar_flag));
+            hostBadgeEl.style.display = '';
+        } else {
+            hostBadgeEl.style.display = 'none';
+        }
+    }
+
     const statusBadge = document.getElementById('fcStatusBadge');
     const statusMap = {
         submissions: ['Submissions Open', 'bg-success'],
@@ -581,6 +727,10 @@ function renderContest(data) {
     }
 
     const myStatus = document.getElementById('fcMyEntryStatus');
+    const recoveryRow = document.getElementById('fcRecoveryInputRow');
+    const recoveryToggleBtn = document.getElementById('fcRecoveryToggleBtn');
+    const authedUser = isAuthenticated() ? getCurrentUser() : null;
+
     if (myStatus) {
         myStatus.innerHTML = '';
         if (data.myEntry) {
@@ -594,7 +744,12 @@ function renderContest(data) {
                 : 'Waiting for Host Approval';
             myStatus.appendChild(stateSpan);
 
-            if (vToken) {
+            if (data.myEntry.linkedToAccount && authedUser) {
+                const syncBadge = document.createElement('span');
+                syncBadge.className = 'badge bg-success ms-2';
+                syncBadge.textContent = `Synced to @${authedUser.username}`;
+                myStatus.appendChild(syncBadge);
+            } else if (vToken) {
                 const copyBtn = document.createElement('button');
                 copyBtn.type = 'button';
                 copyBtn.className = 'btn btn-outline-secondary btn-sm ms-2 py-0';
@@ -609,11 +764,23 @@ function renderContest(data) {
                 });
                 myStatus.appendChild(copyBtn);
             }
+        } else if (data.isAccountHost && authedUser) {
+            myStatus.innerHTML = `<i class="bi bi-shield-check me-1 text-success" aria-hidden="true"></i>Hosting this edition as <strong>@${utils.escapeHtml(authedUser.username)}</strong> — your host controls are synced automatically.`;
+        } else if (authedUser) {
+            myStatus.textContent = data.status === 'submissions'
+                ? `Signed in as @${authedUser.username}. Submit a song above — your entry and ballot will sync to your account automatically.`
+                : 'Viewing as spectator. If you joined as a guest earlier, you can still apply a Voter Code.';
         } else {
             myStatus.textContent = data.status === 'submissions'
                 ? 'Submit a song above to claim your country, or paste an existing Host/Voter code below.'
                 : 'Viewing as spectator. If you already submitted an entry, paste your Voter Code below to vote.';
         }
+    }
+
+    if (recoveryRow && recoveryToggleBtn) {
+        const hideManualRecovery = Boolean(authedUser && (data.isAccountHost || data.myEntry?.linkedToAccount));
+        recoveryToggleBtn.style.display = hideManualRecovery ? '' : 'none';
+        recoveryRow.style.display = hideManualRecovery ? 'none' : 'flex';
     }
 
     renderHostControls(data);
@@ -685,6 +852,14 @@ function renderBrowseList() {
             themeDiv.className = 'text-muted small mt-1';
             themeDiv.textContent = item.theme;
             top.appendChild(themeDiv);
+        }
+
+        if (item.host_username) {
+            const hostRow = document.createElement('div');
+            hostRow.className = 'small text-muted mt-1';
+            hostRow.appendChild(document.createTextNode('Hosted by '));
+            hostRow.appendChild(buildHostProfileLink(item.host_username, item.host_avatar_flag));
+            top.appendChild(hostRow);
         }
 
         const badges = document.createElement('div');
@@ -807,6 +982,17 @@ function bindEvents() {
 
     document.getElementById('fcClosePlayerBtn')?.addEventListener('click', stopYoutubePlayer);
 
+    document.getElementById('fcToggleCoHostPassBtn')?.addEventListener('click', () => {
+        coHostPassExpanded = !coHostPassExpanded;
+        syncFanContestAccountUI();
+    });
+
+    document.getElementById('fcRecoveryToggleBtn')?.addEventListener('click', () => {
+        const row = document.getElementById('fcRecoveryInputRow');
+        if (!row) return;
+        row.style.display = row.style.display === 'none' ? 'flex' : 'none';
+    });
+
     const createBtn = document.getElementById('fcCreateBtn');
     createBtn?.addEventListener('click', async () => {
         const title = document.getElementById('fcTitleInput')?.value.trim() || '';
@@ -835,12 +1021,21 @@ function bindEvents() {
             linkFanContest(created.code, 'host', title);
             const passEl = document.getElementById('fcCustomHostCodeInput');
             if (passEl) passEl.value = '';
+            await syncCloudMyContests();
             await openContest(created.code);
-            alert(
-                `Contest "${title}" created! (Code: ${created.code})\n\n` +
-                `SAVE YOUR HOST RECOVERY CODE (in case you clear your browser):\n` +
-                `${created.hostToken}`
-            );
+            if (isAuthenticated()) {
+                alert(
+                    `Contest "${title}" created & synced to your @${getCurrentUser()?.username} account!\n\n` +
+                    `Invite Code: ${created.code}\n` +
+                    `(Optional Co-Host Passcode is available inside Host Controls if you want someone else to help manage it.)`
+                );
+            } else {
+                alert(
+                    `Contest "${title}" created! (Code: ${created.code})\n\n` +
+                    `SAVE YOUR HOST RECOVERY CODE (in case you clear your browser):\n` +
+                    `${created.hostToken}`
+                );
+            }
         } catch (err) {
             alert(`Failed to create contest: ${err.message}`);
         } finally {
@@ -939,13 +1134,18 @@ function bindEvents() {
             document.getElementById('fcArtistInput').value = '';
             document.getElementById('fcSongInput').value = '';
             document.getElementById('fcYoutubeInput').value = '';
-            if (activeContest.isHost && res.voterToken) {
+            if (activeContest.isHost && res.voterToken && !res.linkedToAccount) {
                 alert(`${country} added!\n\nVoter Code for ${submitter} (${country}):\n${res.voterToken}\n\nShare this code with them if they will vote from their own device.`);
+            } else if (res.linkedToAccount) {
+                alert(res.approved
+                    ? `${country} submitted & linked to your account! You can vote from any device.`
+                    : `${country} submitted & linked to your account — waiting for host approval!`);
             } else {
                 alert(res.approved
                     ? `${country} submitted! Save your Voter Code shown below so you can vote later.`
                     : `${country} submitted and waiting for host approval!`);
             }
+            await syncCloudMyContests();
             await openContest(activeContest.code);
         } catch (err) {
             alert(`Submission failed: ${err.message}`);
@@ -1101,9 +1301,22 @@ initAccountUI({
     onOpenFanContest: (code) => openContest(code)
 });
 initThemeStudio();
-renderRecentContests();
+syncFanContestAccountUI();
 loadBrowseContests();
 loadData();
+
+window.addEventListener('auth:changed', () => {
+    syncFanContestAccountUI();
+    syncCloudMyContests();
+    if (activeContest?.code) {
+        openContest(activeContest.code);
+    }
+});
+
+authReady.then(() => {
+    syncFanContestAccountUI();
+    syncCloudMyContests();
+});
 
 ready.then(ok => {
     if (!ok) return;

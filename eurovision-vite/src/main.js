@@ -468,14 +468,38 @@ if (initialHash.startsWith('#contest=')) {
             <div class="modal-dialog modal-lg">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="whatsNewModalLabel">Eurovision Simulator - Version 1.5.0 Updates!</h5>
+                        <h5 class="modal-title" id="whatsNewModalLabel">Eurovision Simulator - Version 2.0.0 Updates!</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
                         <div class="alert alert-info" role="alert">
-                            <strong>I'm Back &amp; Big Updates!</strong><br>
-                            Originally created by <strong>u/Successful_Sky7328</strong>, maintained and expanded by <strong>u/alexsemilos</strong>. Now featuring a standalone <strong>Community Fan Contest Mode (Beta)</strong> alongside the AI Simulator!
+                            <strong>Welcome to v2.0.0 — Accounts, Community Hub &amp; Theme Studio!</strong><br>
+                            Originally created by <strong>u/Successful_Sky7328</strong>, maintained and expanded by <strong>u/alexsemilos</strong>. Guest mode remains 100% free and unrestricted while optional accounts unlock cloud sync, Community Hub, and custom themes!
                         </div>
+                        <h6>Version 2.0.0 (by u/alexsemilos) <span class="badge bg-primary">MAJOR COMMUNITY &amp; STUDIO RELEASE</span></h6>
+                        <ul>
+                            <li><strong>Optional Accounts &amp; One-Click OAuth (Discord / Google):</strong>
+                                <ul>
+                                    <li>Sign in with Discord, Google, or password to sync your Cloud Scenarios, Custom Contestants, Simulation History, Personal Hall of Fame stats, and Fan Contests across devices.</li>
+                                </ul>
+                            </li>
+                            <li><strong>Community Hub, Hall of Fame &amp; Public Profiles:</strong>
+                                <ul>
+                                    <li>Browse Trending, Following, and Newest public scenarios, saved Grand Final results, and published themes — clone any scenario directly into Classic Simulator with 1 click, follow creators, and explore the unified Global Countries &amp; Top Creators Hall of Fame.</li>
+                                </ul>
+                            </li>
+                            <li><strong>Theme &amp; Layout Studio (with Custom Backgrounds):</strong>
+                                <ul>
+                                    <li>Customize colors, safe Google Fonts, card styles (Flat/Frosted/Neon), table density, Command Bar docking (Top / Left Sidebar / Bottom Dock), section ordering, column swap, and custom background images (URL or auto-compressed upload with tint &amp; blur).</li>
+                                </ul>
+                            </li>
+                            <li><strong>Account-Integrated Fan Contests &amp; Smooth FLIP Live Voting:</strong>
+                                <ul>
+                                    <li>Signed-in hosts manage Fan Contests without re-entering passcodes, participants vote across devices without tracking voter codes, public cards display <em>Hosted by @username</em>, and live scoreboards feature smooth FLIP row glides with staggered 1→10 + 12-point count-up animations.</li>
+                                </ul>
+                            </li>
+                        </ul>
+                        <hr>
                         <h6>Version 1.5.0 (by u/alexsemilos) <span class="badge bg-warning text-dark">FAN CONTEST MODE (BETA) &amp; FIXES!</span></h6>
                         <ul>
                             <li><strong>&lt;NEW FEATURE (BETA)&gt; Community Fan Contest Mode:</strong>

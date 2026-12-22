@@ -1,4 +1,4 @@
-import { handleApiRequest } from './lib/api.js';
+import { handleApiRequest, authenticateRequest } from './lib/api.js';
 
 const ALLOWED_EXTENDED_KEYS = new Set([
     'lastPlace',
@@ -163,6 +163,20 @@ async function ensureFanContestSchema(env) {
             if (!cols.has('is_closed')) {
                 await env.DB.prepare('ALTER TABLE fan_contests ADD COLUMN is_closed INTEGER NOT NULL DEFAULT 0').run();
             }
+            if (!cols.has('host_user_id')) {
+                await env.DB.prepare('ALTER TABLE fan_contests ADD COLUMN host_user_id TEXT').run();
+            }
+
+            const entryInfo = await env.DB.prepare('PRAGMA table_info(fan_entries)').all();
+            const entryCols = new Set((entryInfo.results || []).map(r => r.name));
+            if (!entryCols.has('user_id')) {
+                await env.DB.prepare('ALTER TABLE fan_entries ADD COLUMN user_id TEXT').run();
+            }
+
+            await env.DB.batch([
+                env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_fan_contests_host_user ON fan_contests(host_user_id)'),
+                env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_fan_entries_user_id ON fan_entries(user_id)')
+            ]);
         })().catch(err => {
             fanSchemaPromise = null;
             throw err;
@@ -171,8 +185,34 @@ async function ensureFanContestSchema(env) {
     return fanSchemaPromise;
 }
 
-async function isContestHost(env, contest, hostToken) {
-    if (!hostToken || !contest) return false;
+async function tryAuthenticateRequest(request, env) {
+    try {
+        return await authenticateRequest(request, env);
+    } catch {
+        return null;
+    }
+}
+
+async function tryLinkUserFanContest(env, userId, contestCode, role, contestName, now) {
+    if (!userId || !contestCode) return;
+    try {
+        await env.DB.prepare(
+            `INSERT INTO user_fan_contests (user_id, contest_code, role, contest_name, linked_at)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(user_id, contest_code) DO UPDATE SET
+                role = CASE WHEN user_fan_contests.role = 'host' THEN 'host' ELSE excluded.role END,
+                contest_name = CASE WHEN excluded.contest_name != '' THEN excluded.contest_name ELSE user_fan_contests.contest_name END,
+                linked_at = excluded.linked_at`
+        ).bind(userId, contestCode, role, cleanText(contestName || '', 100), now).run();
+    } catch {
+        // Ignore if user_fan_contests table is not migrated yet
+    }
+}
+
+async function isContestHost(env, contest, hostToken, authedUser = null) {
+    if (!contest) return false;
+    if (authedUser && contest.host_user_id && contest.host_user_id === authedUser.id) return true;
+    if (!hostToken) return false;
     if (env.ADMIN_SECRET && hostToken === env.ADMIN_SECRET) return true;
     return (await sha256Hex(hostToken)) === contest.host_token_hash;
 }
@@ -180,21 +220,45 @@ async function isContestHost(env, contest, hostToken) {
 async function getActiveContest(env, code) {
     const cleanCode = cleanText(code, 12).toUpperCase();
     if (!/^[A-Z0-9]{4,12}$/.test(cleanCode)) return null;
-    const contest = await env.DB.prepare('SELECT * FROM fan_contests WHERE code = ?').bind(cleanCode).first();
+    let contest = null;
+    try {
+        contest = await env.DB.prepare(
+            `SELECT fc.*, u.username AS host_username, u.avatar_flag AS host_avatar_flag
+             FROM fan_contests fc
+             LEFT JOIN users u ON u.id = fc.host_user_id
+             WHERE fc.code = ?`
+        ).bind(cleanCode).first();
+    } catch {
+        contest = await env.DB.prepare('SELECT * FROM fan_contests WHERE code = ?').bind(cleanCode).first();
+    }
     if (!contest || contest.expires_at < Date.now()) return null;
     return contest;
 }
 
 async function handleListFanContests(env) {
     const now = Date.now();
-    const res = await env.DB.prepare(
-        `SELECT fc.code, fc.title, fc.theme, fc.status, fc.voting_mode, fc.is_closed, fc.created_at, fc.expires_at,
-                (SELECT COUNT(*) FROM fan_entries fe WHERE fe.contest_code = fc.code AND fe.approved = 1) AS entry_count
-         FROM fan_contests fc
-         WHERE (fc.is_public = 1 OR fc.is_public IS NULL) AND fc.expires_at > ?
-         ORDER BY fc.created_at DESC
-         LIMIT 50`
-    ).bind(now).all();
+    let res;
+    try {
+        res = await env.DB.prepare(
+            `SELECT fc.code, fc.title, fc.theme, fc.status, fc.voting_mode, fc.is_closed, fc.created_at, fc.expires_at,
+                    u.username AS host_username, u.avatar_flag AS host_avatar_flag,
+                    (SELECT COUNT(*) FROM fan_entries fe WHERE fe.contest_code = fc.code AND fe.approved = 1) AS entry_count
+             FROM fan_contests fc
+             LEFT JOIN users u ON u.id = fc.host_user_id
+             WHERE (fc.is_public = 1 OR fc.is_public IS NULL) AND fc.expires_at > ?
+             ORDER BY fc.created_at DESC
+             LIMIT 50`
+        ).bind(now).all();
+    } catch {
+        res = await env.DB.prepare(
+            `SELECT fc.code, fc.title, fc.theme, fc.status, fc.voting_mode, fc.is_closed, fc.created_at, fc.expires_at,
+                    (SELECT COUNT(*) FROM fan_entries fe WHERE fe.contest_code = fc.code AND fe.approved = 1) AS entry_count
+             FROM fan_contests fc
+             WHERE (fc.is_public = 1 OR fc.is_public IS NULL) AND fc.expires_at > ?
+             ORDER BY fc.created_at DESC
+             LIMIT 50`
+        ).bind(now).all();
+    }
 
     const contests = (res.results || []).map(r => ({
         code: r.code,
@@ -204,6 +268,8 @@ async function handleListFanContests(env) {
         votingMode: r.voting_mode,
         isClosed: Boolean(r.is_closed),
         entryCount: Number(r.entry_count || 0),
+        host_username: r.host_username || null,
+        host_avatar_flag: r.host_avatar_flag || null,
         createdAt: r.created_at,
         expiresAt: r.expires_at
     }));
@@ -255,6 +321,8 @@ async function handleCreateFanContest(request, env) {
         return jsonResponse({ error: 'Could not allocate contest code, try again.' }, 503);
     }
 
+    const auth = await tryAuthenticateRequest(request, env);
+    const hostUserId = auth?.user?.id || null;
     const hostToken = customPasscode || generateSecretToken(16);
     const hostTokenHash = await sha256Hex(hostToken);
     const expiresAt = now + CONTEST_TTL_MS;
@@ -264,8 +332,8 @@ async function handleCreateFanContest(request, env) {
             'INSERT INTO rate_limits (ip_hash, last_submit_ms) VALUES (?, ?) ON CONFLICT(ip_hash) DO UPDATE SET last_submit_ms = excluded.last_submit_ms'
         ).bind(rateKey, now),
         env.DB.prepare(
-            'INSERT INTO fan_contests (code, title, theme, host_token_hash, status, require_approval, voting_mode, is_public, is_closed, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        ).bind(code, title, theme, hostTokenHash, 'submissions', requireApproval, votingMode, isPublic, isClosed, now, expiresAt)
+            'INSERT INTO fan_contests (code, title, theme, host_token_hash, host_user_id, status, require_approval, voting_mode, is_public, is_closed, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        ).bind(code, title, theme, hostTokenHash, hostUserId, 'submissions', requireApproval, votingMode, isPublic, isClosed, now, expiresAt)
     ];
 
     if (Math.random() < 0.1) {
@@ -274,7 +342,17 @@ async function handleCreateFanContest(request, env) {
     }
 
     await env.DB.batch(stmts);
-    return jsonResponse({ code, hostToken, expiresAt }, 201);
+    if (hostUserId) {
+        await tryLinkUserFanContest(env, hostUserId, code, 'host', title, now);
+    }
+
+    return jsonResponse({
+        code,
+        hostToken,
+        expiresAt,
+        host_username: auth?.user?.username || null,
+        host_avatar_flag: auth?.user?.avatar_flag || null
+    }, 201);
 }
 
 async function handleGetFanContest(request, env, code) {
@@ -283,13 +361,16 @@ async function handleGetFanContest(request, env, code) {
         return jsonResponse({ error: 'Fan contest not found or expired.' }, 404);
     }
 
+    const auth = await tryAuthenticateRequest(request, env);
+    const authedUser = auth?.user || null;
     const hostToken = cleanText(request.headers.get('X-Host-Token') || '', 128);
     const voterToken = cleanText(request.headers.get('X-Voter-Token') || '', 128);
-    const isHost = await isContestHost(env, contest, hostToken);
+    const isHost = await isContestHost(env, contest, hostToken, authedUser);
+    const isAccountHost = Boolean(authedUser && contest.host_user_id && contest.host_user_id === authedUser.id);
     const voterHash = voterToken ? await sha256Hex(voterToken) : '';
 
     const entriesRes = await env.DB.prepare(
-        'SELECT id, country, submitter, artist, song_title, genre, youtube_id, voter_token_hash, approved, jury_ballot_json, tele_ballot_json, voted_at, created_at FROM fan_entries WHERE contest_code = ? ORDER BY id ASC'
+        'SELECT id, country, submitter, artist, song_title, genre, youtube_id, voter_token_hash, user_id, approved, jury_ballot_json, tele_ballot_json, voted_at, created_at FROM fan_entries WHERE contest_code = ? ORDER BY id ASC'
     ).bind(contest.code).all();
 
     const rows = entriesRes.results || [];
@@ -297,8 +378,10 @@ async function handleGetFanContest(request, env, code) {
     const publicEntries = [];
 
     for (const row of rows) {
-        const isMine = Boolean(voterHash && row.voter_token_hash === voterHash);
-        if (isMine) {
+        const isMineByToken = Boolean(voterHash && row.voter_token_hash === voterHash);
+        const isMineByAccount = Boolean(authedUser && row.user_id && row.user_id === authedUser.id);
+        const isMine = isMineByToken || isMineByAccount;
+        if (isMine && !myEntry) {
             myEntry = {
                 id: row.id,
                 country: row.country,
@@ -309,6 +392,7 @@ async function handleGetFanContest(request, env, code) {
                 youtubeId: row.youtube_id,
                 approved: Boolean(row.approved),
                 hasVoted: Boolean(row.voted_at),
+                linkedToAccount: isMineByAccount,
                 jury: safeParseJsonArray(row.jury_ballot_json),
                 tele: safeParseJsonArray(row.tele_ballot_json)
             };
@@ -348,7 +432,10 @@ async function handleGetFanContest(request, env, code) {
         isPublic: contest.is_public === null || contest.is_public === undefined ? true : Boolean(contest.is_public),
         isClosed: Boolean(contest.is_closed),
         expiresAt: contest.expires_at,
+        host_username: contest.host_username || null,
+        host_avatar_flag: contest.host_avatar_flag || null,
         isHost,
+        isAccountHost,
         myEntry,
         entries: publicEntries,
         results: parsedResults
@@ -361,8 +448,10 @@ async function handleSubmitFanEntry(request, env, code) {
         return jsonResponse({ error: 'Fan contest not found or expired.' }, 404);
     }
 
+    const auth = await tryAuthenticateRequest(request, env);
+    const authedUser = auth?.user || null;
     const hostToken = cleanText(request.headers.get('X-Host-Token') || '', 128);
-    const isHost = await isContestHost(env, contest, hostToken);
+    const isHost = await isContestHost(env, contest, hostToken, authedUser);
 
     if (contest.is_closed === 1 && !isHost) {
         return jsonResponse({ error: 'This contest is closed to new entries (Spectator Mode).' }, 403);
@@ -424,16 +513,37 @@ async function handleSubmitFanEntry(request, env, code) {
     const voterTokenHash = await sha256Hex(voterToken);
     const approved = (contest.require_approval === 0 || isHost) ? 1 : 0;
 
+    // Bind entry to authenticated user's account (if host is adding extra entries for guests,
+    // bind only the host's own first entry so subsequent guest entries stay separate).
+    let entryUserId = null;
+    if (authedUser) {
+        if (!isHost) {
+            entryUserId = authedUser.id;
+        } else {
+            const existingOwn = await env.DB.prepare(
+                'SELECT id FROM fan_entries WHERE contest_code = ? AND user_id = ? LIMIT 1'
+            ).bind(contest.code, authedUser.id).first();
+            if (!existingOwn) {
+                entryUserId = authedUser.id;
+            }
+        }
+    }
+
     try {
         const res = await env.DB.prepare(
-            'INSERT INTO fan_entries (contest_code, country, submitter, artist, song_title, genre, youtube_id, voter_token_hash, ip_hash, approved, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        ).bind(contest.code, country, submitter, artist, songTitle, genre, youtubeId, voterTokenHash, ipHash, approved, now).run();
+            'INSERT INTO fan_entries (contest_code, country, submitter, artist, song_title, genre, youtube_id, voter_token_hash, user_id, ip_hash, approved, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        ).bind(contest.code, country, submitter, artist, songTitle, genre, youtubeId, voterTokenHash, entryUserId, ipHash, approved, now).run();
+
+        if (authedUser) {
+            await tryLinkUserFanContest(env, authedUser.id, contest.code, isHost ? 'host' : 'participant', contest.title, now);
+        }
 
         return jsonResponse({
             entryId: res.meta?.last_row_id || null,
             country,
             voterToken,
-            approved: Boolean(approved)
+            approved: Boolean(approved),
+            linkedToAccount: Boolean(entryUserId)
         }, 201);
     } catch (err) {
         const msg = String(err?.message || '');
@@ -460,20 +570,25 @@ async function handleSubmitFanVote(request, env, code) {
         return jsonResponse({ error: 'Invalid JSON body' }, 400);
     }
 
+    const auth = await tryAuthenticateRequest(request, env);
+    const authedUser = auth?.user || null;
     const voterToken = cleanText(request.headers.get('X-Voter-Token') || body?.voterToken || '', 128);
-    if (!voterToken) {
-        return jsonResponse({ error: 'Voter code is required to cast a ballot.' }, 401);
+    if (!voterToken && !authedUser) {
+        return jsonResponse({ error: 'Voter code or signed-in account is required to cast a ballot.' }, 401);
     }
 
-    const voterHash = await sha256Hex(voterToken);
+    const voterHash = voterToken ? await sha256Hex(voterToken) : '';
     const entriesRes = await env.DB.prepare(
-        'SELECT id, country, voter_token_hash, approved FROM fan_entries WHERE contest_code = ?'
+        'SELECT id, country, voter_token_hash, user_id, approved FROM fan_entries WHERE contest_code = ?'
     ).bind(contest.code).all();
     const entries = entriesRes.results || [];
 
-    const myEntry = entries.find(e => e.voter_token_hash === voterHash);
+    const myEntry = entries.find(e =>
+        (voterHash && e.voter_token_hash === voterHash) ||
+        (authedUser && e.user_id && e.user_id === authedUser.id)
+    );
     if (!myEntry) {
-        return jsonResponse({ error: 'Invalid voter code for this contest.' }, 403);
+        return jsonResponse({ error: 'Invalid voter code or no linked entry found for this contest.' }, 403);
     }
     if (myEntry.approved !== 1) {
         return jsonResponse({ error: 'Your entry is not approved yet and cannot vote.' }, 403);
@@ -523,6 +638,11 @@ async function handleSubmitFanVote(request, env, code) {
         'UPDATE fan_entries SET jury_ballot_json = ?, tele_ballot_json = ?, voted_at = ? WHERE id = ?'
     ).bind(JSON.stringify(juryPicks), JSON.stringify(telePicks), now, myEntry.id).run();
 
+    if (authedUser) {
+        const isHost = contest.host_user_id === authedUser.id;
+        await tryLinkUserFanContest(env, authedUser.id, contest.code, isHost ? 'host' : 'participant', contest.title, now);
+    }
+
     return jsonResponse({ ok: true, country: myEntry.country, votedAt: now });
 }
 
@@ -532,8 +652,9 @@ async function handleHostAction(request, env, code) {
         return jsonResponse({ error: 'Fan contest not found or expired.' }, 404);
     }
 
+    const auth = await tryAuthenticateRequest(request, env);
     const hostToken = cleanText(request.headers.get('X-Host-Token') || '', 128);
-    if (!(await isContestHost(env, contest, hostToken))) {
+    if (!(await isContestHost(env, contest, hostToken, auth?.user || null))) {
         return jsonResponse({ error: 'Host authorization failed.' }, 403);
     }
 
@@ -608,8 +729,9 @@ async function handleGetHostBallots(request, env, code) {
     if (!contest) {
         return jsonResponse({ error: 'Fan contest not found or expired.' }, 404);
     }
+    const auth = await tryAuthenticateRequest(request, env);
     const hostToken = cleanText(request.headers.get('X-Host-Token') || '', 128);
-    if (!(await isContestHost(env, contest, hostToken))) {
+    if (!(await isContestHost(env, contest, hostToken, auth?.user || null))) {
         return jsonResponse({ error: 'Host authorization failed.' }, 403);
     }
 
