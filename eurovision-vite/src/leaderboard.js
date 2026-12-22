@@ -43,11 +43,14 @@ function readLocalStats() {
         const raw = localStorage.getItem(LOCAL_STATS_KEY);
         if (!raw) return { source: 'local', totalSims: 0, winCounts: {}, extended: {} };
         const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return { source: 'local', totalSims: 0, winCounts: {}, extended: {} };
+        }
         return {
             source: 'local',
-            totalSims: parsed.totalSims || 0,
-            winCounts: parsed.winCounts || {},
-            extended: parsed.extended || {}
+            totalSims: Number.isFinite(parsed.totalSims) ? parsed.totalSims : 0,
+            winCounts: (parsed.winCounts && typeof parsed.winCounts === 'object' && !Array.isArray(parsed.winCounts)) ? parsed.winCounts : {},
+            extended: (parsed.extended && typeof parsed.extended === 'object' && !Array.isArray(parsed.extended)) ? parsed.extended : {}
         };
     } catch {
         return { source: 'local', totalSims: 0, winCounts: {}, extended: {} };

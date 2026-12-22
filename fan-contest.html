@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#131311">
     <meta name="darkreader-lock">
     <title>Eurovision Fan Contest (Beta) — Real-Song Community Editions</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232F54FF'/%3E%3Cpath d='M32 13l5.1 13.8 14.4.8-11.2 9.1 3.7 14.1L32 43.1l-12 7.7 3.7-14.1-11.2-9.1 14.4-.8z' fill='%23E5A924'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap">
@@ -15,9 +16,9 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
-  <script type="module" crossorigin src="./assets/fanContest-Bd0U_nes.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/dynamic-voting-5gbGfPAV.js">
-  <link rel="stylesheet" crossorigin href="./assets/dynamic-voting-Cs3pd_Mp.css">
+  <script type="module" crossorigin src="./assets/fanContest-Dv5Amw2j.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/dynamic-voting-1VdVwt4e.js">
+  <link rel="stylesheet" crossorigin href="./assets/dynamic-voting-CXtfbvY6.css">
 </head>
 
 <body class="dark-mode">
@@ -38,6 +39,9 @@
                 <a href="index.html?mode=simulator" class="btn btn-outline-primary btn-sm">
                     <i class="bi bi-sliders" aria-hidden="true"></i>Classic Simulator
                 </a>
+                <a href="index.html?mode=community" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-compass-fill" aria-hidden="true"></i>Community
+                </a>
                 <a href="index.html" class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-house-door" aria-hidden="true"></i>Home
                 </a>
@@ -46,6 +50,12 @@
                 </button>
                 <button id="toggleDarkMode" type="button" class="btn btn-outline-secondary btn-sm" title="Toggle light/dark theme">
                     <i class="bi bi-sun-fill" aria-hidden="true"></i>Light mode
+                </button>
+                <button id="toggleThemeStudioBtn" type="button" class="btn btn-outline-secondary btn-sm" title="Customize colors, fonts, and card style">
+                    <i class="bi bi-palette-fill" aria-hidden="true"></i>Themes
+                </button>
+                <button id="accountHeaderBtn" type="button" class="btn btn-outline-secondary btn-sm account-header-btn" title="Sign in or create an optional account for Cloud Sync &amp; History">
+                    <i class="bi bi-person-circle" aria-hidden="true"></i>Sign In
                 </button>
             </nav>
         </header>

@@ -5,4 +5,4 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "eurovision-leaderboard-db"
-database_id = "PASTE_YOUR_D1_DATABASE_ID_HERE"
+database_id = "f7a1e26f-364e-4824-baa5-712e1bd5e163"

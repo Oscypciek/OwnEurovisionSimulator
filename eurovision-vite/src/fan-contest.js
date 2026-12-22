@@ -1,11 +1,15 @@
 import { API_BASE_URL, state, utils, ready, initState, loadData } from './state.js';
 import { initFestive } from './festive.js';
+import { initAuth, linkFanContest } from './auth.js';
+import { initAccountUI } from './account-ui.js';
+import { initThemeStudio } from './theme-studio.js';
 import { computeManualContestResults } from './voting.js';
 import { initResults, displayFinalResults, refreshExportButtons } from './results.js';
 import { initDynamicVoting, cancelActiveAnimations } from './dynamic-voting.js';
 
 initState();
 initFestive();
+initAuth();
 initResults();
 initDynamicVoting();
 
@@ -15,6 +19,7 @@ const RECENT_KEY = 'esc_fc_recent_v1';
 let activeContest = null;
 let draftBallot = { jury: Array(10).fill(''), tele: Array(10).fill('') };
 let draftContestCode = '';
+let lastFinishedContestCode = '';
 let browseContestsCache = [];
 
 function getApiBase() {
@@ -504,11 +509,17 @@ function applyFinishedResultsToSimulator(data) {
         if (dynBtn) dynBtn.disabled = true;
         if (escBtn) escBtn.disabled = true;
         state.finalResults = null;
+        state.currentSimSavedHistoryId = null;
+        lastFinishedContestCode = '';
         refreshExportButtons();
         clearLiveResultsAreas();
         return;
     }
 
+    if (lastFinishedContestCode !== data.code) {
+        state.currentSimSavedHistoryId = null;
+        lastFinishedContestCode = data.code;
+    }
     state.semiFinal1Results = null;
     state.semiFinal2Results = null;
     state.finalResults = data.results;
@@ -755,6 +766,11 @@ export async function openContest(rawCode) {
     try {
         const data = await apiFetch(`/fan-contests/${encodeURIComponent(code)}`, {}, code);
         saveRecentContest(data.code, data.title);
+        if (data.isHost) {
+            linkFanContest(data.code, 'host', data.title);
+        } else if (data.myEntry) {
+            linkFanContest(data.code, 'participant', data.title);
+        }
         history.replaceState(null, '', `#contest=${data.code}`);
         renderContest(data);
     } catch (err) {
@@ -816,6 +832,7 @@ function bindEvents() {
                 body: JSON.stringify({ title, theme, votingMode, requireApproval, isPublic, isClosed, hostPasscode })
             });
             setHostToken(created.code, created.hostToken);
+            linkFanContest(created.code, 'host', title);
             const passEl = document.getElementById('fcCustomHostCodeInput');
             if (passEl) passEl.value = '';
             await openContest(created.code);
@@ -918,6 +935,7 @@ function bindEvents() {
             if (res.voterToken && !getVoterToken(activeContest.code)) {
                 setVoterToken(activeContest.code, res.voterToken);
             }
+            linkFanContest(activeContest.code, activeContest.isHost ? 'host' : 'participant', activeContest.title);
             document.getElementById('fcArtistInput').value = '';
             document.getElementById('fcSongInput').value = '';
             document.getElementById('fcYoutubeInput').value = '';
@@ -945,10 +963,14 @@ function bindEvents() {
             let recognized = false;
             if (probe.isHost) {
                 setHostToken(activeContest.code, pasted);
+                linkFanContest(activeContest.code, 'host', activeContest.title);
                 recognized = true;
             }
             if (probe.myEntry) {
                 setVoterToken(activeContest.code, pasted);
+                if (!probe.isHost) {
+                    linkFanContest(activeContest.code, 'participant', activeContest.title);
+                }
                 recognized = true;
             }
             if (!recognized) {
@@ -984,6 +1006,7 @@ function bindEvents() {
                 method: 'POST',
                 body: JSON.stringify({ jury, tele })
             }, activeContest.code);
+            linkFanContest(activeContest.code, activeContest.isHost ? 'host' : 'participant', activeContest.title);
             alert('Official ballot saved!');
             await openContest(activeContest.code);
         } catch (err) {
@@ -1073,6 +1096,11 @@ function bindEvents() {
 }
 
 bindEvents();
+initAccountUI({
+    page: 'fan-contest',
+    onOpenFanContest: (code) => openContest(code)
+});
+initThemeStudio();
 renderRecentContests();
 loadBrowseContests();
 loadData();

@@ -471,11 +471,14 @@ function hideSettingsShowSimulation() {
     h3Left.textContent = `Semi-Final ${state.currentSemiFinal} Countries`;
     left.appendChild(h3Left);
 
+    const semiWrap = document.createElement('div');
+    semiWrap.className = 'table-responsive';
     const semiTable = document.createElement('table');
     semiTable.id = 'semiFinalTable';
     semiTable.className = 'table table-striped eurovision-table';
     semiTable.innerHTML = '<thead><tr><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th></tr></thead><tbody></tbody>';
-    left.appendChild(semiTable);
+    semiWrap.appendChild(semiTable);
+    left.appendChild(semiWrap);
     row.appendChild(left);
 
     const right = document.createElement('div');
@@ -484,11 +487,14 @@ function hideSettingsShowSimulation() {
     h3Right.textContent = 'Qualified Countries';
     right.appendChild(h3Right);
 
+    const qualWrap = document.createElement('div');
+    qualWrap.className = 'table-responsive';
     const qualTable = document.createElement('table');
     qualTable.id = 'qualifiedTable';
     qualTable.className = 'table table-striped eurovision-table';
     qualTable.innerHTML = '<thead><tr><th>Country</th><th>Song Title</th><th>Artist</th><th>Language</th><th>Genre</th></tr></thead><tbody></tbody>';
-    right.appendChild(qualTable);
+    qualWrap.appendChild(qualTable);
+    right.appendChild(qualWrap);
     row.appendChild(right);
 
     simulationArea.appendChild(row);

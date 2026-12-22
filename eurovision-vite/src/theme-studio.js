@@ -1,0 +1,1260 @@
+import { utils } from './state.js';
+import { apiFetch, isAuthenticated, authReady } from './auth.js';
+import { openAuthModal, showGlobalToast } from './account-ui.js';
+
+export const ACTIVE_THEME_STORAGE_KEY = 'esc_active_theme_v1';
+
+// Curated safe Google Fonts whitelist (aligned 1:1 with backend SAFE_FONT_STACKS)
+export const FONT_WHITELIST = [
+    { name: 'Bricolage Grotesque', stack: "'Bricolage Grotesque', system-ui, -apple-system, sans-serif", gf: 'Bricolage+Grotesque:wght@600;700;800', builtin: true },
+    { name: 'DM Sans', stack: "'DM Sans', system-ui, -apple-system, sans-serif", gf: 'DM+Sans:wght@400;500;600;700', builtin: true },
+    { name: 'Space Grotesk', stack: "'Space Grotesk', system-ui, -apple-system, sans-serif", gf: 'Space+Grotesk:wght@400;500;600;700' },
+    { name: 'Outfit', stack: "'Outfit', system-ui, -apple-system, sans-serif", gf: 'Outfit:wght@400;500;600;700' },
+    { name: 'Syne', stack: "'Syne', system-ui, -apple-system, sans-serif", gf: 'Syne:wght@600;700;800' },
+    { name: 'Plus Jakarta Sans', stack: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif", gf: 'Plus+Jakarta+Sans:wght@400;500;600;700' },
+    { name: 'Inter', stack: "'Inter', system-ui, -apple-system, sans-serif", gf: 'Inter:wght@400;500;600;700' },
+    { name: 'Playfair Display', stack: "'Playfair Display', Georgia, serif", gf: 'Playfair+Display:wght@600;700;800' },
+    { name: 'JetBrains Mono', stack: "'JetBrains Mono', ui-monospace, monospace", gf: 'JetBrains+Mono:wght@400;600;700' }
+];
+
+const FONT_BY_NAME = new Map(FONT_WHITELIST.map(f => [f.name, f]));
+const FONT_BY_STACK = new Map(FONT_WHITELIST.map(f => [f.stack, f]));
+
+const RADIUS_PRESETS = {
+    sharp: { sm: '2px', md: '4px', lg: '6px' },
+    default: { sm: '6px', md: '10px', lg: '14px' },
+    rounded: { sm: '10px', md: '16px', lg: '22px' },
+    pill: { sm: '14px', md: '20px', lg: '28px' }
+};
+
+export const COMMAND_SECTIONS_META = [
+    { id: 'run', label: 'Run (Generate / Reset)', lockVisible: true },
+    { id: 'results', label: 'Results (Final / Semis)', lockVisible: false },
+    { id: 'live', label: 'Live Broadcast', lockVisible: false },
+    { id: 'presets', label: 'Presets', lockVisible: false },
+    { id: 'file', label: 'File & Export', lockVisible: false }
+];
+
+const DEFAULT_SECTION_ORDER = ['run', 'results', 'live', 'presets', 'file'];
+const HIDEABLE_SECTIONS = new Set(['results', 'live', 'presets', 'file']);
+
+export const THEME_PRESETS = [
+    {
+        id: 'broadcast-default',
+        name: 'Broadcast Default',
+        isNativeDefault: true,
+        theme: {
+            schema: 'THEME_SCHEMA_V1',
+            baseMode: 'dark',
+            colors: {
+                bg: '#131311',
+                surface: '#1C1C19',
+                surfaceAlt: '#242420',
+                text: '#F2F1EC',
+                textMuted: '#A1A097',
+                accent: '#5B7FFF',
+                accentHover: '#7494FF',
+                gold: '#F2BC3D',
+                border: '#2E2E29'
+            },
+            fonts: {
+                headingFont: 'Bricolage Grotesque',
+                bodyFont: 'DM Sans'
+            },
+            style: {
+                radius: 'default',
+                cardStyle: 'flat',
+                tableDensity: 'comfortable'
+            },
+            layout: {
+                commandBarPosition: 'top',
+                commandSectionsOrder: [...DEFAULT_SECTION_ORDER],
+                hiddenCommandSections: [],
+                workspaceSwap: false
+            }
+        }
+    },
+    {
+        id: 'midnight-arena',
+        name: 'Midnight Arena',
+        theme: {
+            schema: 'THEME_SCHEMA_V1',
+            baseMode: 'dark',
+            colors: {
+                bg: '#090D1A',
+                surface: '#11182D',
+                surfaceAlt: '#192340',
+                text: '#F1F5FF',
+                textMuted: '#9AA8CC',
+                accent: '#4F7CFF',
+                accentHover: '#6E95FF',
+                gold: '#F5B82E',
+                border: '#243259'
+            },
+            fonts: {
+                headingFont: 'Space Grotesk',
+                bodyFont: 'DM Sans'
+            },
+            style: {
+                radius: 'rounded',
+                cardStyle: 'neon',
+                tableDensity: 'comfortable'
+            },
+            layout: {
+                commandBarPosition: 'top',
+                commandSectionsOrder: [...DEFAULT_SECTION_ORDER],
+                hiddenCommandSections: [],
+                workspaceSwap: false
+            }
+        }
+    },
+    {
+        id: 'stockholm-frost',
+        name: 'Stockholm Frost',
+        theme: {
+            schema: 'THEME_SCHEMA_V1',
+            baseMode: 'light',
+            colors: {
+                bg: '#EEF4FA',
+                surface: '#FFFFFF',
+                surfaceAlt: '#E2ECF5',
+                text: '#0F172A',
+                textMuted: '#475569',
+                accent: '#0284C7',
+                accentHover: '#0369A1',
+                gold: '#D97706',
+                border: '#CBD5E1'
+            },
+            fonts: {
+                headingFont: 'Outfit',
+                bodyFont: 'Inter'
+            },
+            style: {
+                radius: 'rounded',
+                cardStyle: 'frosted',
+                tableDensity: 'comfortable'
+            },
+            layout: {
+                commandBarPosition: 'top',
+                commandSectionsOrder: [...DEFAULT_SECTION_ORDER],
+                hiddenCommandSections: [],
+                workspaceSwap: false
+            }
+        }
+    },
+    {
+        id: 'retro-1998',
+        name: 'Retro 1998',
+        theme: {
+            schema: 'THEME_SCHEMA_V1',
+            baseMode: 'dark',
+            colors: {
+                bg: '#111428',
+                surface: '#1A1F3C',
+                surfaceAlt: '#242A4F',
+                text: '#F7F3E8',
+                textMuted: '#B3B0C9',
+                accent: '#8B5CF6',
+                accentHover: '#A78BFA',
+                gold: '#F2C14E',
+                border: '#333A68'
+            },
+            fonts: {
+                headingFont: 'Playfair Display',
+                bodyFont: 'Plus Jakarta Sans'
+            },
+            style: {
+                radius: 'sharp',
+                cardStyle: 'flat',
+                tableDensity: 'compact'
+            },
+            layout: {
+                commandBarPosition: 'top',
+                commandSectionsOrder: [...DEFAULT_SECTION_ORDER],
+                hiddenCommandSections: [],
+                workspaceSwap: false
+            }
+        }
+    }
+];
+
+const MANAGED_CSS_VARS = [
+    '--bg-canvas',
+    '--bg-surface',
+    '--bg-surface-alt',
+    '--bg-surface-hover',
+    '--bg-surface-sunken',
+    '--text-primary',
+    '--text-secondary',
+    '--text-on-accent',
+    '--accent',
+    '--accent-hover',
+    '--accent-tint',
+    '--accent-border',
+    '--gold',
+    '--gold-hover',
+    '--gold-tint',
+    '--gold-border',
+    '--border-subtle',
+    '--border-strong',
+    '--radius-sm',
+    '--radius-md',
+    '--radius-lg',
+    '--font-display',
+    '--font-sans'
+];
+
+let studioInitialized = false;
+let activeTheme = null; // null means native Broadcast Default (no custom overrides)
+let draftTheme = cloneTheme(THEME_PRESETS[0].theme);
+let previewBackup = null;
+let myThemesCache = [];
+let isSavingTheme = false;
+let loadedGoogleFonts = new Set(['Bricolage Grotesque', 'DM Sans']);
+
+function cloneTheme(t) {
+    return JSON.parse(JSON.stringify(t));
+}
+
+function isSafeHex(val) {
+    return typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim());
+}
+
+function normalizeHex(val, fallback) {
+    if (typeof val !== 'string') return fallback;
+    const s = val.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s;
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+        return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+    }
+    return fallback;
+}
+
+function hexToRgb(hex) {
+    const clean = normalizeHex(hex, '#2F54FF').slice(1);
+    return {
+        r: parseInt(clean.slice(0, 2), 16),
+        g: parseInt(clean.slice(2, 4), 16),
+        b: parseInt(clean.slice(4, 6), 16)
+    };
+}
+
+function hexToRgba(hex, alpha) {
+    const { r, g, b } = hexToRgb(hex);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function mixHex(hexA, hexB, weightB = 0.5) {
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const wA = 1 - weightB;
+    const r = Math.round(a.r * wA + b.r * weightB);
+    const g = Math.round(a.g * wA + b.g * weightB);
+    const bl = Math.round(a.b * wA + b.b * weightB);
+    return `#${[r, g, bl].map(n => Math.min(255, Math.max(0, n)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function getContrastTextColor(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.64 ? '#12131A' : '#FFFFFF';
+}
+
+function inferRadiusPreset(radiusMd) {
+    if (radiusMd === '4px' || radiusMd === '2px') return 'sharp';
+    if (radiusMd === '16px' || radiusMd === '14px') return 'rounded';
+    if (radiusMd === '20px' || radiusMd === '24px') return 'pill';
+    return 'default';
+}
+
+// =============================================================================
+// Strict Sanitizer & Bidirectional Schema Converters
+// =============================================================================
+
+export function normalizeStudioTheme(raw) {
+    const def = cloneTheme(THEME_PRESETS[0].theme);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return def;
+
+    const baseMode = raw.baseMode === 'light' ? 'light' : 'dark';
+    const tokens = raw.tokens && typeof raw.tokens === 'object' ? raw.tokens : {};
+    const cIn = raw.colors && typeof raw.colors === 'object' ? raw.colors : {};
+
+    const colors = {
+        bg: normalizeHex(cIn.bg || tokens['--bg-canvas'], baseMode === 'light' ? '#F7F6F2' : def.colors.bg),
+        surface: normalizeHex(cIn.surface || tokens['--bg-surface'], baseMode === 'light' ? '#FFFFFF' : def.colors.surface),
+        surfaceAlt: normalizeHex(cIn.surfaceAlt || tokens['--bg-surface-alt'], baseMode === 'light' ? '#EFEEE9' : def.colors.surfaceAlt),
+        text: normalizeHex(cIn.text || tokens['--text-primary'], baseMode === 'light' ? '#12131A' : def.colors.text),
+        textMuted: normalizeHex(cIn.textMuted || tokens['--text-secondary'], baseMode === 'light' ? '#5F6472' : def.colors.textMuted),
+        accent: normalizeHex(cIn.accent || tokens['--accent'], baseMode === 'light' ? '#2F54FF' : def.colors.accent),
+        accentHover: normalizeHex(cIn.accentHover || tokens['--accent-hover'], baseMode === 'light' ? '#2140D9' : def.colors.accentHover),
+        gold: normalizeHex(cIn.gold || tokens['--gold'], baseMode === 'light' ? '#E5A924' : def.colors.gold),
+        border: normalizeHex(cIn.border || tokens['--border-subtle'], baseMode === 'light' ? '#E5E4DE' : def.colors.border)
+    };
+
+    const rawHeading = raw.fonts?.headingFont || FONT_BY_STACK.get(tokens['--font-display'])?.name || def.fonts.headingFont;
+    const rawBody = raw.fonts?.bodyFont || FONT_BY_STACK.get(tokens['--font-sans'])?.name || def.fonts.bodyFont;
+    const fonts = {
+        headingFont: FONT_BY_NAME.has(rawHeading) ? rawHeading : def.fonts.headingFont,
+        bodyFont: FONT_BY_NAME.has(rawBody) ? rawBody : def.fonts.bodyFont
+    };
+
+    const styleIn = (raw.style && typeof raw.style === 'object') ? raw.style : (raw.ui && typeof raw.ui === 'object' ? raw.ui : {});
+    const rawRadius = styleIn.radius || (tokens['--radius-md'] ? inferRadiusPreset(tokens['--radius-md']) : 'default');
+    const radius = RADIUS_PRESETS[rawRadius] ? rawRadius : 'default';
+    const cardStyle = ['flat', 'frosted', 'neon'].includes(styleIn.cardStyle) ? styleIn.cardStyle : 'flat';
+    const tableDensity = ['compact', 'comfortable'].includes(styleIn.tableDensity) ? styleIn.tableDensity : 'comfortable';
+
+    const layIn = (raw.layout && typeof raw.layout === 'object') ? raw.layout : {};
+    const commandBarPosition = ['top', 'left', 'bottom'].includes(layIn.commandBarPosition) ? layIn.commandBarPosition : 'top';
+
+    let commandSectionsOrder = [...DEFAULT_SECTION_ORDER];
+    if (Array.isArray(layIn.commandSectionsOrder) && layIn.commandSectionsOrder.length === DEFAULT_SECTION_ORDER.length) {
+        const seen = new Set();
+        const valid = layIn.commandSectionsOrder.every(id => DEFAULT_SECTION_ORDER.includes(id) && !seen.has(id) && seen.add(id));
+        if (valid) commandSectionsOrder = [...layIn.commandSectionsOrder];
+    }
+
+    const hiddenSet = new Set();
+    if (Array.isArray(layIn.hiddenCommandSections)) {
+        for (const id of layIn.hiddenCommandSections) {
+            if (HIDEABLE_SECTIONS.has(id)) hiddenSet.add(id);
+        }
+    }
+
+    return {
+        schema: 'THEME_SCHEMA_V1',
+        baseMode,
+        colors,
+        fonts,
+        style: { radius, cardStyle, tableDensity },
+        layout: {
+            commandBarPosition,
+            commandSectionsOrder,
+            hiddenCommandSections: Array.from(hiddenSet),
+            workspaceSwap: Boolean(layIn.workspaceSwap)
+        }
+    };
+}
+
+// Converts THEME_SCHEMA_V1 into the strict backend `sanitizeThemeJson` payload (no forbidden `style` key!)
+export function toBackendThemeJson(studioTheme) {
+    const t = normalizeStudioTheme(studioTheme);
+    const rad = RADIUS_PRESETS[t.style.radius] || RADIUS_PRESETS.default;
+    const hFont = FONT_BY_NAME.get(t.fonts.headingFont)?.stack || FONT_WHITELIST[0].stack;
+    const bFont = FONT_BY_NAME.get(t.fonts.bodyFont)?.stack || FONT_WHITELIST[1].stack;
+
+    return {
+        version: 1,
+        baseMode: t.baseMode,
+        bgStyle: t.style.cardStyle === 'neon' ? 'stage-lights' : 'solid',
+        accentGlow: t.style.cardStyle === 'neon',
+        tokens: {
+            '--bg-canvas': t.colors.bg,
+            '--bg-surface': t.colors.surface,
+            '--bg-surface-alt': t.colors.surfaceAlt,
+            '--text-primary': t.colors.text,
+            '--text-secondary': t.colors.textMuted,
+            '--text-on-accent': getContrastTextColor(t.colors.accent),
+            '--accent': t.colors.accent,
+            '--accent-hover': t.colors.accentHover,
+            '--accent-tint': hexToRgba(t.colors.accent, 0.14),
+            '--accent-border': hexToRgba(t.colors.accent, 0.36),
+            '--gold': t.colors.gold,
+            '--gold-hover': mixHex(t.colors.gold, '#000000', 0.12),
+            '--gold-tint': hexToRgba(t.colors.gold, 0.16),
+            '--gold-border': hexToRgba(t.colors.gold, 0.42),
+            '--border-subtle': t.colors.border,
+            '--border-strong': mixHex(t.colors.border, t.colors.text, 0.18),
+            '--radius-sm': rad.sm,
+            '--radius-md': rad.md,
+            '--radius-lg': rad.lg,
+            '--font-display': hFont,
+            '--font-sans': bFont
+        },
+        ui: {
+            cardStyle: t.style.cardStyle,
+            tableDensity: t.style.tableDensity
+        },
+        layout: {
+            commandBarPosition: t.layout.commandBarPosition,
+            commandSectionsOrder: [...t.layout.commandSectionsOrder],
+            hiddenCommandSections: [...t.layout.hiddenCommandSections],
+            workspaceSwap: Boolean(t.layout.workspaceSwap)
+        },
+        previewColors: [t.colors.bg, t.colors.surface, t.colors.accent, t.colors.gold, t.colors.text]
+    };
+}
+
+// =============================================================================
+// Dynamic Google Fonts Loader (Whitelist Only)
+// =============================================================================
+
+function ensureFontsLoaded(headingFont, bodyFont) {
+    const needed = [headingFont, bodyFont].filter(name => FONT_BY_NAME.has(name) && !loadedGoogleFonts.has(name));
+    if (needed.length === 0) return;
+
+    needed.forEach(n => loadedGoogleFonts.add(n));
+    const families = Array.from(loadedGoogleFonts)
+        .map(n => FONT_BY_NAME.get(n))
+        .filter(f => f && !f.builtin && f.gf)
+        .map(f => `family=${f.gf}`);
+    if (families.length === 0) return;
+
+    let link = document.getElementById('esc-dynamic-google-fonts');
+    if (!link) {
+        link = document.createElement('link');
+        link.id = 'esc-dynamic-google-fonts';
+        link.rel = 'stylesheet';
+        document.head.appendChild(link);
+    }
+    link.href = `https://fonts.googleapis.com/css2?${families.join('&')}&display=swap`;
+}
+
+// =============================================================================
+// Live Theme & Layout Application Engine
+// =============================================================================
+
+function syncDarkModeToggleLabel() {
+    const toggleBtn = document.getElementById('toggleDarkMode');
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    const isDark = document.body.classList.contains('dark-mode');
+    if (themeMeta) {
+        themeMeta.setAttribute('content', activeTheme?.colors?.bg || (isDark ? '#131311' : '#F7F6F2'));
+    }
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    if (!toggleBtn) return;
+    toggleBtn.innerHTML = isDark
+        ? '<i class="bi bi-sun-fill" aria-hidden="true"></i>Light mode'
+        : '<i class="bi bi-moon-stars-fill" aria-hidden="true"></i>Dark mode';
+}
+
+function applyCommandSectionOrderAndVisibility(layout) {
+    const sections = document.querySelectorAll('#menuCardRow .menu-section[data-command-section]');
+    if (!sections.length) return;
+    if (!layout) {
+        sections.forEach(sec => {
+            sec.style.removeProperty('order');
+            if (sec.getAttribute('style') === '') {
+                sec.removeAttribute('style');
+            }
+            sec.classList.remove('is-command-hidden');
+        });
+        return;
+    }
+    const order = layout.commandSectionsOrder || DEFAULT_SECTION_ORDER;
+    const hidden = new Set(layout.hiddenCommandSections || []);
+
+    sections.forEach(sec => {
+        const id = sec.dataset.commandSection;
+        const idx = order.indexOf(id);
+        sec.style.order = idx >= 0 ? String(idx) : '';
+        const shouldHide = id !== 'run' && hidden.has(id);
+        sec.classList.toggle('is-command-hidden', shouldHide);
+    });
+}
+
+export function resetThemeToDefault({ persist = true } = {}) {
+    activeTheme = null;
+    previewBackup = null;
+    hidePreviewBanner();
+
+    for (const v of MANAGED_CSS_VARS) {
+        document.documentElement.style.removeProperty(v);
+        document.body.style.removeProperty(v);
+    }
+
+    delete document.body.dataset.customTheme;
+    delete document.body.dataset.cardStyle;
+    delete document.body.dataset.tableDensity;
+    delete document.body.dataset.cmdPos;
+    delete document.body.dataset.workspaceSwap;
+
+    applyCommandSectionOrderAndVisibility(null);
+
+    const savedDark = localStorage.getItem('darkMode');
+    if (savedDark === 'disabled') {
+        document.body.classList.remove('dark-mode');
+    } else {
+        document.body.classList.add('dark-mode');
+    }
+    syncDarkModeToggleLabel();
+
+    if (persist) {
+        try {
+            localStorage.removeItem(ACTIVE_THEME_STORAGE_KEY);
+        } catch {
+            // Ignore storage errors
+        }
+    }
+
+    draftTheme = cloneTheme(THEME_PRESETS[0].theme);
+    syncDrawerInputs();
+}
+
+export function applyStudioTheme(rawTheme, { persist = true, isPreview = false } = {}) {
+    const t = normalizeStudioTheme(rawTheme);
+    activeTheme = t;
+    draftTheme = cloneTheme(t);
+
+    ensureFontsLoaded(t.fonts.headingFont, t.fonts.bodyFont);
+
+    if (t.baseMode === 'light') {
+        document.body.classList.remove('dark-mode');
+    } else {
+        document.body.classList.add('dark-mode');
+    }
+
+    const rad = RADIUS_PRESETS[t.style.radius] || RADIUS_PRESETS.default;
+    const hStack = FONT_BY_NAME.get(t.fonts.headingFont)?.stack || FONT_WHITELIST[0].stack;
+    const bStack = FONT_BY_NAME.get(t.fonts.bodyFont)?.stack || FONT_WHITELIST[1].stack;
+
+    const varMap = {
+        '--bg-canvas': t.colors.bg,
+        '--bg-surface': t.colors.surface,
+        '--bg-surface-alt': t.colors.surfaceAlt,
+        '--bg-surface-hover': mixHex(t.colors.surfaceAlt, t.colors.text, 0.06),
+        '--bg-surface-sunken': mixHex(t.colors.bg, t.colors.surface, 0.45),
+        '--text-primary': t.colors.text,
+        '--text-secondary': t.colors.textMuted,
+        '--text-on-accent': getContrastTextColor(t.colors.accent),
+        '--accent': t.colors.accent,
+        '--accent-hover': t.colors.accentHover,
+        '--accent-tint': hexToRgba(t.colors.accent, 0.14),
+        '--accent-border': hexToRgba(t.colors.accent, 0.36),
+        '--gold': t.colors.gold,
+        '--gold-hover': mixHex(t.colors.gold, '#000000', 0.12),
+        '--gold-tint': hexToRgba(t.colors.gold, 0.16),
+        '--gold-border': hexToRgba(t.colors.gold, 0.42),
+        '--border-subtle': t.colors.border,
+        '--border-strong': mixHex(t.colors.border, t.colors.text, 0.18),
+        '--radius-sm': rad.sm,
+        '--radius-md': rad.md,
+        '--radius-lg': rad.lg,
+        '--font-display': hStack,
+        '--font-sans': bStack
+    };
+
+    // Apply on both <html> and <body> so body.dark-mode tokens never shadow active custom themes
+    for (const [k, v] of Object.entries(varMap)) {
+        document.documentElement.style.setProperty(k, v);
+        document.body.style.setProperty(k, v);
+    }
+
+    document.body.dataset.customTheme = '1';
+    document.body.dataset.cardStyle = t.style.cardStyle;
+    document.body.dataset.tableDensity = t.style.tableDensity;
+    document.body.dataset.cmdPos = t.layout.commandBarPosition;
+    document.body.dataset.workspaceSwap = t.layout.workspaceSwap ? 'true' : 'false';
+
+    applyCommandSectionOrderAndVisibility(t.layout);
+    syncDarkModeToggleLabel();
+
+    if (persist && !isPreview) {
+        try {
+            localStorage.setItem(ACTIVE_THEME_STORAGE_KEY, JSON.stringify(t));
+        } catch {
+            // Ignore storage errors
+        }
+    }
+
+    syncDrawerInputs();
+}
+
+export function previewCommunityTheme(themeData, authorUsername) {
+    if (!themeData?.theme_json) return;
+    if (!previewBackup) {
+        previewBackup = activeTheme ? cloneTheme(activeTheme) : 'NATIVE_DEFAULT';
+    }
+    applyStudioTheme(themeData.theme_json, { persist: false, isPreview: true });
+    showPreviewBanner(themeData, authorUsername);
+}
+
+function hidePreviewBanner() {
+    const bar = document.getElementById('themePreviewBanner');
+    if (bar) bar.style.display = 'none';
+}
+
+function showPreviewBanner(themeData, authorUsername) {
+    let bar = document.getElementById('themePreviewBanner');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'themePreviewBanner';
+        bar.className = 'theme-preview-banner';
+        bar.setAttribute('role', 'status');
+        document.body.appendChild(bar);
+    }
+    bar.innerHTML = '';
+
+    const text = document.createElement('span');
+    text.textContent = `Previewing "${themeData.name || 'Community Theme'}"${authorUsername ? ` by @${authorUsername}` : ''}`;
+
+    const actions = document.createElement('div');
+    actions.className = 'd-flex gap-2';
+
+    const applyBtn = document.createElement('button');
+    applyBtn.type = 'button';
+    applyBtn.className = 'btn btn-primary btn-sm';
+    applyBtn.textContent = 'Apply & Save';
+    applyBtn.addEventListener('click', () => {
+        previewBackup = null;
+        hidePreviewBanner();
+        applyStudioTheme(themeData.theme_json, { persist: true });
+        showGlobalToast(`Applied "${themeData.name || 'Community Theme'}"`, 'success');
+    });
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn btn-outline-secondary btn-sm';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', () => {
+        const restore = previewBackup;
+        previewBackup = null;
+        hidePreviewBanner();
+        if (restore === 'NATIVE_DEFAULT' || !restore) {
+            resetThemeToDefault({ persist: false });
+        } else {
+            applyStudioTheme(restore, { persist: false });
+        }
+    });
+
+    actions.append(applyBtn, cancelBtn);
+    bar.append(text, actions);
+    bar.style.display = 'flex';
+}
+
+// =============================================================================
+// Live Floating Side Drawer UI
+// =============================================================================
+
+function injectThemeStudioDrawer() {
+    if (document.getElementById('themeStudioDrawer')) return;
+
+    const fontOptionsHtml = FONT_WHITELIST
+        .map(f => `<option value="${utils.escapeHtml(f.name)}">${utils.escapeHtml(f.name)}</option>`)
+        .join('');
+
+    const presetsHtml = THEME_PRESETS
+        .map(p => {
+            const c = p.theme.colors;
+            return `
+                <button type="button" class="ts-preset-btn" data-ts-preset="${p.id}">
+                    <span class="ts-preset-swatches" aria-hidden="true">
+                        <span style="background:${c.bg}"></span>
+                        <span style="background:${c.surface}"></span>
+                        <span style="background:${c.accent}"></span>
+                        <span style="background:${c.gold}"></span>
+                    </span>
+                    <span class="ts-preset-name">${utils.escapeHtml(p.name)}</span>
+                </button>
+            `;
+        })
+        .join('');
+
+    const colorFields = [
+        ['bg', 'Canvas BG'],
+        ['surface', 'Surface'],
+        ['surfaceAlt', 'Surface Alt'],
+        ['text', 'Primary Text'],
+        ['textMuted', 'Muted Text'],
+        ['accent', 'Accent'],
+        ['accentHover', 'Accent Hover'],
+        ['gold', '12pt Gold'],
+        ['border', 'Border']
+    ];
+    const colorPickersHtml = colorFields
+        .map(([key, label]) => `
+            <label class="ts-color-field">
+                <input type="color" data-ts-color="${key}" value="#131311">
+                <span>${label}</span>
+            </label>
+        `)
+        .join('');
+
+    const html = `
+    <aside id="themeStudioDrawer" class="theme-studio-drawer" aria-label="Theme and Layout Studio" aria-hidden="true">
+        <div class="ts-header">
+            <div>
+                <h2 class="h6 fw-bold m-0"><i class="bi bi-palette-fill me-2" style="color: var(--accent);" aria-hidden="true"></i>Theme &amp; Layout Studio</h2>
+                <div class="small text-muted">Live preview · zero raw CSS</div>
+            </div>
+            <button type="button" id="tsCloseBtn" class="btn-close" aria-label="Close Theme Studio"></button>
+        </div>
+
+        <div class="ts-body">
+            <!-- Starter Presets -->
+            <section class="ts-section">
+                <div class="ts-section-title">Starter Presets</div>
+                <div class="ts-preset-grid">${presetsHtml}</div>
+            </section>
+
+            <!-- Base Mode & Colors -->
+            <section class="ts-section">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="ts-section-title m-0">Colors</div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Base mode">
+                        <button type="button" class="btn btn-outline-secondary" data-ts-basemode="dark">Dark</button>
+                        <button type="button" class="btn btn-outline-secondary" data-ts-basemode="light">Light</button>
+                    </div>
+                </div>
+                <div class="ts-color-grid">${colorPickersHtml}</div>
+            </section>
+
+            <!-- Typography -->
+            <section class="ts-section">
+                <div class="ts-section-title">Typography</div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label for="tsHeadingFont" class="form-label small mb-1">Heading Font</label>
+                        <select id="tsHeadingFont" class="form-select form-select-sm">${fontOptionsHtml}</select>
+                    </div>
+                    <div class="col-6">
+                        <label for="tsBodyFont" class="form-label small mb-1">Body Font</label>
+                        <select id="tsBodyFont" class="form-select form-select-sm">${fontOptionsHtml}</select>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Surface & Table Style -->
+            <section class="ts-section">
+                <div class="ts-section-title">Surface &amp; Density</div>
+                <div class="mb-2">
+                    <div class="small text-muted mb-1">Corner Radius</div>
+                    <div class="ts-pill-row" role="group" aria-label="Corner radius">
+                        <button type="button" class="ts-chip-btn" data-ts-radius="sharp">Sharp</button>
+                        <button type="button" class="ts-chip-btn" data-ts-radius="default">Default</button>
+                        <button type="button" class="ts-chip-btn" data-ts-radius="rounded">Rounded</button>
+                        <button type="button" class="ts-chip-btn" data-ts-radius="pill">Pill</button>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <div class="small text-muted mb-1">Card Style</div>
+                    <div class="ts-pill-row" role="group" aria-label="Card style">
+                        <button type="button" class="ts-chip-btn" data-ts-card="flat">Flat</button>
+                        <button type="button" class="ts-chip-btn" data-ts-card="frosted">Frosted</button>
+                        <button type="button" class="ts-chip-btn" data-ts-card="neon">Neon</button>
+                    </div>
+                </div>
+                <div>
+                    <div class="small text-muted mb-1">Table Density</div>
+                    <div class="ts-pill-row" role="group" aria-label="Table density">
+                        <button type="button" class="ts-chip-btn" data-ts-density="comfortable">Comfortable</button>
+                        <button type="button" class="ts-chip-btn" data-ts-density="compact">Compact</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Layout Controls -->
+            <section class="ts-section" id="tsLayoutSection">
+                <div class="ts-section-title">Broadcast Layout</div>
+                <div class="mb-2">
+                    <div class="small text-muted mb-1">Command Bar Position (Desktop)</div>
+                    <div class="ts-pill-row" role="group" aria-label="Command bar position">
+                        <button type="button" class="ts-chip-btn" data-ts-cmdpos="top">Top</button>
+                        <button type="button" class="ts-chip-btn" data-ts-cmdpos="left">Left Sidebar</button>
+                        <button type="button" class="ts-chip-btn" data-ts-cmdpos="bottom">Bottom Dock</button>
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <div class="small text-muted mb-1">Command Bar Sections Order &amp; Visibility</div>
+                    <div id="tsSectionOrderList" class="ts-order-list"></div>
+                </div>
+
+                <div class="form-check form-switch mt-2">
+                    <input class="form-check-input" type="checkbox" id="tsWorkspaceSwap">
+                    <label class="form-check-label small" for="tsWorkspaceSwap">Swap Setup Columns (Inspector Left / Roster Right)</label>
+                </div>
+            </section>
+
+            <!-- Save / Publish to Cloud -->
+            <section class="ts-section">
+                <div class="ts-section-title">Save &amp; Share</div>
+                <div id="tsSaveCloudWrap" class="mb-2">
+                    <input type="text" id="tsThemeNameInput" class="form-control form-control-sm mb-2" maxlength="60" placeholder="Theme name (e.g. Malmö Neon)">
+                    <input type="text" id="tsThemeDescInput" class="form-control form-control-sm mb-2" maxlength="240" placeholder="Short description (optional)">
+                    <div class="d-grid gap-2">
+                        <button type="button" id="tsSaveMineBtn" class="btn btn-primary btn-sm">
+                            <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>Save to My Themes
+                        </button>
+                        <button type="button" id="tsPublishCommunityBtn" class="btn btn-success btn-sm">
+                            <i class="bi bi-globe2" aria-hidden="true"></i>Publish to Community Themes
+                        </button>
+                    </div>
+                </div>
+
+                <div id="tsMyThemesWrap" class="mt-3" style="display: none;">
+                    <div class="small fw-semibold mb-1">My Saved Themes</div>
+                    <div id="tsMyThemesList" class="d-flex flex-column gap-1"></div>
+                </div>
+            </section>
+        </div>
+
+        <div class="ts-footer">
+            <button type="button" id="tsResetBtn" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Reset to Default
+            </button>
+            <button type="button" id="tsCopyJsonBtn" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-clipboard" aria-hidden="true"></i>Copy Theme JSON
+            </button>
+        </div>
+    </aside>
+    `;
+
+    document.body.insertAdjacentHTML('beforeend', html);
+}
+
+function renderSectionOrderList() {
+    const container = document.getElementById('tsSectionOrderList');
+    if (!container) return;
+    const order = draftTheme.layout.commandSectionsOrder || DEFAULT_SECTION_ORDER;
+    const hidden = new Set(draftTheme.layout.hiddenCommandSections || []);
+    const metaMap = new Map(COMMAND_SECTIONS_META.map(m => [m.id, m]));
+
+    container.innerHTML = '';
+    order.forEach((id, idx) => {
+        const meta = metaMap.get(id) || { id, label: id, lockVisible: id === 'run' };
+        const isHidden = !meta.lockVisible && hidden.has(id);
+
+        const row = document.createElement('div');
+        row.className = `ts-order-row${isHidden ? ' is-hidden-item' : ''}`;
+
+        const lbl = document.createElement('span');
+        lbl.className = 'ts-order-label';
+        lbl.textContent = meta.label;
+
+        const controls = document.createElement('div');
+        controls.className = 'd-flex align-items-center gap-1';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'btn btn-outline-secondary btn-sm ts-icon-btn';
+        upBtn.disabled = idx === 0;
+        upBtn.title = 'Move up';
+        upBtn.setAttribute('aria-label', `Move ${meta.label} up`);
+        upBtn.innerHTML = '<i class="bi bi-arrow-up" aria-hidden="true"></i>';
+        upBtn.addEventListener('click', () => {
+            if (idx === 0) return;
+            const next = [...order];
+            [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+            draftTheme.layout.commandSectionsOrder = next;
+            applyStudioTheme(draftTheme, { persist: true });
+        });
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'btn btn-outline-secondary btn-sm ts-icon-btn';
+        downBtn.disabled = idx === order.length - 1;
+        downBtn.title = 'Move down';
+        downBtn.setAttribute('aria-label', `Move ${meta.label} down`);
+        downBtn.innerHTML = '<i class="bi bi-arrow-down" aria-hidden="true"></i>';
+        downBtn.addEventListener('click', () => {
+            if (idx >= order.length - 1) return;
+            const next = [...order];
+            [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+            draftTheme.layout.commandSectionsOrder = next;
+            applyStudioTheme(draftTheme, { persist: true });
+        });
+
+        controls.append(upBtn, downBtn);
+
+        if (!meta.lockVisible) {
+            const visBtn = document.createElement('button');
+            visBtn.type = 'button';
+            visBtn.className = `btn btn-sm ts-icon-btn ${isHidden ? 'btn-outline-warning' : 'btn-outline-secondary'}`;
+            visBtn.title = isHidden ? 'Show section' : 'Hide section';
+            visBtn.setAttribute('aria-label', isHidden ? `Show ${meta.label}` : `Hide ${meta.label}`);
+            visBtn.innerHTML = `<i class="bi ${isHidden ? 'bi-eye-slash' : 'bi-eye'}" aria-hidden="true"></i>`;
+            visBtn.addEventListener('click', () => {
+                const nextHidden = new Set(draftTheme.layout.hiddenCommandSections || []);
+                if (nextHidden.has(id)) nextHidden.delete(id);
+                else nextHidden.add(id);
+                draftTheme.layout.hiddenCommandSections = Array.from(nextHidden);
+                applyStudioTheme(draftTheme, { persist: true });
+            });
+            controls.appendChild(visBtn);
+        } else {
+            const lockSpan = document.createElement('span');
+            lockSpan.className = 'ts-lock-icon';
+            lockSpan.title = 'Run section cannot be hidden';
+            lockSpan.innerHTML = '<i class="bi bi-lock-fill" aria-hidden="true"></i>';
+            controls.appendChild(lockSpan);
+        }
+
+        row.append(lbl, controls);
+        container.appendChild(row);
+    });
+}
+
+function syncDrawerInputs() {
+    const drawer = document.getElementById('themeStudioDrawer');
+    if (!drawer) return;
+
+    // Color inputs
+    drawer.querySelectorAll('[data-ts-color]').forEach(input => {
+        const key = input.dataset.tsColor;
+        if (draftTheme.colors[key] && isSafeHex(draftTheme.colors[key])) {
+            input.value = draftTheme.colors[key];
+        }
+    });
+
+    // Base mode
+    drawer.querySelectorAll('[data-ts-basemode]').forEach(btn => {
+        const isAct = btn.dataset.tsBasemode === draftTheme.baseMode;
+        btn.classList.toggle('btn-primary', isAct);
+        btn.classList.toggle('btn-outline-secondary', !isAct);
+    });
+
+    // Fonts
+    const hf = document.getElementById('tsHeadingFont');
+    const bf = document.getElementById('tsBodyFont');
+    if (hf) hf.value = draftTheme.fonts.headingFont;
+    if (bf) bf.value = draftTheme.fonts.bodyFont;
+
+    // Chips
+    drawer.querySelectorAll('[data-ts-radius]').forEach(b => b.classList.toggle('is-active', b.dataset.tsRadius === draftTheme.style.radius));
+    drawer.querySelectorAll('[data-ts-card]').forEach(b => b.classList.toggle('is-active', b.dataset.tsCard === draftTheme.style.cardStyle));
+    drawer.querySelectorAll('[data-ts-density]').forEach(b => b.classList.toggle('is-active', b.dataset.tsDensity === draftTheme.style.tableDensity));
+    drawer.querySelectorAll('[data-ts-cmdpos]').forEach(b => b.classList.toggle('is-active', b.dataset.tsCmdpos === draftTheme.layout.commandBarPosition));
+
+    const swapEl = document.getElementById('tsWorkspaceSwap');
+    if (swapEl) swapEl.checked = Boolean(draftTheme.layout.workspaceSwap);
+
+    // Hide layout section on fan-contest.html where simulator command bar doesn't exist
+    const layoutSec = document.getElementById('tsLayoutSection');
+    if (layoutSec) {
+        layoutSec.style.display = document.getElementById('menuCardRow') ? '' : 'none';
+    }
+
+    renderSectionOrderList();
+}
+
+async function loadMyThemesList() {
+    const wrap = document.getElementById('tsMyThemesWrap');
+    const listEl = document.getElementById('tsMyThemesList');
+    if (!wrap || !listEl) return;
+
+    if (!isAuthenticated()) {
+        wrap.style.display = 'none';
+        myThemesCache = [];
+        return;
+    }
+
+    try {
+        const res = await apiFetch('/api/themes/mine');
+        myThemesCache = Array.isArray(res?.themes) ? res.themes : [];
+    } catch {
+        return;
+    }
+
+    if (myThemesCache.length === 0) {
+        wrap.style.display = 'none';
+        return;
+    }
+
+    wrap.style.display = '';
+    listEl.innerHTML = '';
+    myThemesCache.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'ts-saved-theme-row';
+
+        const left = document.createElement('button');
+        left.type = 'button';
+        left.className = 'ts-saved-theme-apply';
+        left.textContent = item.name;
+        left.title = 'Apply saved theme';
+        left.addEventListener('click', () => {
+            applyStudioTheme(item.theme_json, { persist: true });
+            showGlobalToast(`Applied "${item.name}"`, 'success');
+        });
+
+        const right = document.createElement('div');
+        right.className = 'd-flex align-items-center gap-1';
+
+        const vis = document.createElement('span');
+        vis.className = item.is_public ? 'badge bg-success' : 'badge bg-secondary';
+        vis.textContent = item.is_public ? 'Public' : 'Private';
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-outline-danger btn-sm ts-icon-btn';
+        delBtn.title = 'Delete theme';
+        delBtn.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
+        delBtn.addEventListener('click', async () => {
+            if (delBtn.disabled) return;
+            if (!confirm(`Delete theme "${item.name}"?`)) return;
+            delBtn.disabled = true;
+            try {
+                await apiFetch(`/api/themes/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+                await loadMyThemesList();
+            } catch (err) {
+                delBtn.disabled = false;
+                showGlobalToast(err.message || 'Could not delete theme.', 'danger');
+            }
+        });
+
+        right.append(vis, delBtn);
+        row.append(left, right);
+        listEl.appendChild(row);
+    });
+}
+
+async function saveThemeToCloud(isPublic) {
+    if (isSavingTheme) return;
+    if (!isAuthenticated()) {
+        openAuthModal('login');
+        return;
+    }
+    const nameInput = document.getElementById('tsThemeNameInput');
+    const descInput = document.getElementById('tsThemeDescInput');
+    const name = (nameInput?.value || '').trim();
+    const description = (descInput?.value || '').trim();
+
+    if (!name) {
+        showGlobalToast('Please enter a name for your theme first.', 'danger');
+        nameInput?.focus();
+        return;
+    }
+
+    const saveBtn = document.getElementById('tsSaveMineBtn');
+    const pubBtn = document.getElementById('tsPublishCommunityBtn');
+    isSavingTheme = true;
+    if (saveBtn) saveBtn.disabled = true;
+    if (pubBtn) pubBtn.disabled = true;
+    try {
+        const backendTheme = toBackendThemeJson(draftTheme);
+        await apiFetch('/api/themes', {
+            method: 'POST',
+            body: {
+                name,
+                description,
+                theme_json: backendTheme,
+                is_public: Boolean(isPublic)
+            }
+        });
+        if (nameInput) nameInput.value = '';
+        if (descInput) descInput.value = '';
+        await loadMyThemesList();
+        showGlobalToast(
+            isPublic ? `Published "${name}" to Community Themes!` : `Saved "${name}" to My Themes!`,
+            'success'
+        );
+    } catch (err) {
+        showGlobalToast(err.message || 'Could not save theme.', 'danger');
+    } finally {
+        isSavingTheme = false;
+        if (saveBtn) saveBtn.disabled = false;
+        if (pubBtn) pubBtn.disabled = false;
+    }
+}
+
+export function openThemeStudio() {
+    const drawer = document.getElementById('themeStudioDrawer');
+    if (!drawer) return;
+    drawer.classList.add('is-open');
+    drawer.setAttribute('aria-hidden', 'false');
+    syncDrawerInputs();
+    loadMyThemesList();
+}
+
+export function closeThemeStudio() {
+    const drawer = document.getElementById('themeStudioDrawer');
+    if (!drawer) return;
+    drawer.classList.remove('is-open');
+    drawer.setAttribute('aria-hidden', 'true');
+}
+
+export function toggleThemeStudio() {
+    const drawer = document.getElementById('themeStudioDrawer');
+    if (!drawer) return;
+    if (drawer.classList.contains('is-open')) closeThemeStudio();
+    else openThemeStudio();
+}
+
+function bindDrawerEvents() {
+    document.getElementById('toggleThemeStudioBtn')?.addEventListener('click', toggleThemeStudio);
+    document.getElementById('tsCloseBtn')?.addEventListener('click', closeThemeStudio);
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const drawer = document.getElementById('themeStudioDrawer');
+            if (drawer?.classList.contains('is-open')) closeThemeStudio();
+        }
+    });
+
+    const drawer = document.getElementById('themeStudioDrawer');
+    if (!drawer) return;
+
+    drawer.querySelectorAll('[data-ts-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const preset = THEME_PRESETS.find(p => p.id === btn.dataset.tsPreset);
+            if (!preset) return;
+            if (preset.isNativeDefault) {
+                resetThemeToDefault({ persist: true });
+                showGlobalToast('Restored Broadcast Default theme', 'success');
+            } else {
+                applyStudioTheme(preset.theme, { persist: true });
+                showGlobalToast(`Applied "${preset.name}" preset`, 'success');
+            }
+        });
+    });
+
+    drawer.querySelectorAll('[data-ts-color]').forEach(input => {
+        input.addEventListener('input', (e) => {
+            const key = e.target.dataset.tsColor;
+            if (key && isSafeHex(e.target.value)) {
+                draftTheme.colors[key] = e.target.value;
+                applyStudioTheme(draftTheme, { persist: true });
+            }
+        });
+    });
+
+    drawer.querySelectorAll('[data-ts-basemode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const nextMode = btn.dataset.tsBasemode === 'light' ? 'light' : 'dark';
+            draftTheme.baseMode = nextMode;
+            // Ensure canvas/surface/text polarity matches the selected baseMode so text stays readable
+            const { r, g, b } = hexToRgb(draftTheme.colors.bg);
+            const bgLum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            const needsPaletteFlip = (nextMode === 'light' && bgLum < 0.5) || (nextMode === 'dark' && bgLum >= 0.5);
+            if (needsPaletteFlip) {
+                const lightDefaults = THEME_PRESETS.find(p => p.id === 'stockholm-frost')?.theme.colors;
+                const darkDefaults = THEME_PRESETS[0].theme.colors;
+                draftTheme.colors = {
+                    ...(nextMode === 'dark' ? darkDefaults : lightDefaults),
+                    accent: draftTheme.colors.accent,
+                    accentHover: draftTheme.colors.accentHover,
+                    gold: draftTheme.colors.gold
+                };
+            }
+            applyStudioTheme(draftTheme, { persist: true });
+        });
+    });
+
+    document.getElementById('tsHeadingFont')?.addEventListener('change', (e) => {
+        draftTheme.fonts.headingFont = e.target.value;
+        applyStudioTheme(draftTheme, { persist: true });
+    });
+
+    document.getElementById('tsBodyFont')?.addEventListener('change', (e) => {
+        draftTheme.fonts.bodyFont = e.target.value;
+        applyStudioTheme(draftTheme, { persist: true });
+    });
+
+    drawer.querySelectorAll('[data-ts-radius]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            draftTheme.style.radius = btn.dataset.tsRadius;
+            applyStudioTheme(draftTheme, { persist: true });
+        });
+    });
+
+    drawer.querySelectorAll('[data-ts-card]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            draftTheme.style.cardStyle = btn.dataset.tsCard;
+            applyStudioTheme(draftTheme, { persist: true });
+        });
+    });
+
+    drawer.querySelectorAll('[data-ts-density]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            draftTheme.style.tableDensity = btn.dataset.tsDensity;
+            applyStudioTheme(draftTheme, { persist: true });
+        });
+    });
+
+    drawer.querySelectorAll('[data-ts-cmdpos]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            draftTheme.layout.commandBarPosition = btn.dataset.tsCmdpos;
+            applyStudioTheme(draftTheme, { persist: true });
+        });
+    });
+
+    document.getElementById('tsWorkspaceSwap')?.addEventListener('change', (e) => {
+        draftTheme.layout.workspaceSwap = Boolean(e.target.checked);
+        applyStudioTheme(draftTheme, { persist: true });
+    });
+
+    document.getElementById('tsResetBtn')?.addEventListener('click', () => {
+        resetThemeToDefault({ persist: true });
+        showGlobalToast('Theme & layout reset to Broadcast Default', 'success');
+    });
+
+    document.getElementById('tsCopyJsonBtn')?.addEventListener('click', async () => {
+        const exportObj = normalizeStudioTheme(draftTheme);
+        const text = JSON.stringify(exportObj, null, 2);
+        try {
+            await navigator.clipboard.writeText(text);
+            showGlobalToast('Theme JSON copied to clipboard!', 'success');
+        } catch {
+            prompt('Copy Theme JSON:', text);
+        }
+    });
+
+    document.getElementById('tsSaveMineBtn')?.addEventListener('click', () => saveThemeToCloud(false));
+    document.getElementById('tsPublishCommunityBtn')?.addEventListener('click', () => saveThemeToCloud(true));
+
+    // When user manually clicks the standard Dark/Light mode button while a custom theme is active,
+    // clear color overrides cleanly or update baseMode so Light/Dark mode toggle always stays responsive
+    document.getElementById('toggleDarkMode')?.addEventListener('click', () => {
+        if (!activeTheme) return;
+        const isDarkNow = document.body.classList.contains('dark-mode');
+        const lightDefaults = THEME_PRESETS.find(p => p.id === 'stockholm-frost')?.theme.colors;
+        const darkDefaults = THEME_PRESETS[0].theme.colors;
+        draftTheme.baseMode = isDarkNow ? 'dark' : 'light';
+        draftTheme.colors = { ...(isDarkNow ? darkDefaults : lightDefaults), accent: draftTheme.colors.accent, accentHover: draftTheme.colors.accentHover, gold: draftTheme.colors.gold };
+        applyStudioTheme(draftTheme, { persist: true });
+    });
+}
+
+function hydrateSavedTheme() {
+    try {
+        const raw = localStorage.getItem(ACTIVE_THEME_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+            applyStudioTheme(parsed, { persist: false });
+        }
+    } catch {
+        // Recover gracefully from malformed theme JSON
+        try {
+            localStorage.removeItem(ACTIVE_THEME_STORAGE_KEY);
+        } catch {
+            // Ignore
+        }
+    }
+}
+
+export function initThemeStudio() {
+    if (studioInitialized) return;
+    studioInitialized = true;
+
+    injectThemeStudioDrawer();
+    bindDrawerEvents();
+    hydrateSavedTheme();
+
+    window.addEventListener('auth:changed', () => {
+        if (document.getElementById('themeStudioDrawer')?.classList.contains('is-open')) {
+            loadMyThemesList();
+        }
+    });
+
+    authReady.then(() => {
+        // Keep myThemes fresh when user opens studio
+        if (isAuthenticated() && document.getElementById('themeStudioDrawer')?.classList.contains('is-open')) {
+            loadMyThemesList();
+        }
+    });
+
+    window.ESC = Object.assign(window.ESC || {}, {
+        themeStudio: {
+            openThemeStudio,
+            closeThemeStudio,
+            toggleThemeStudio,
+            applyStudioTheme,
+            previewCommunityTheme,
+            resetThemeToDefault,
+            normalizeStudioTheme,
+            toBackendThemeJson,
+            THEME_PRESETS
+        }
+    });
+}

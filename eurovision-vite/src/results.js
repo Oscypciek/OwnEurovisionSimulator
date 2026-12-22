@@ -1,5 +1,6 @@
 import { state, utils } from './state.js';
 import { tiebreaker } from './voting.js';
+import { createSaveHistoryButton } from './account-ui.js';
 
 function formatPlacementCell(cell, placement, score, totalCount) {
     cell.innerHTML = '';
@@ -163,10 +164,16 @@ function createSummaryTable(sortedCountries, results) {
     row.className = 'row';
     const left = document.createElement('div');
     left.className = 'col-md-6';
-    left.appendChild(buildTable(topHalf, 0));
+    const leftWrap = document.createElement('div');
+    leftWrap.className = 'table-responsive';
+    leftWrap.appendChild(buildTable(topHalf, 0));
+    left.appendChild(leftWrap);
     const right = document.createElement('div');
     right.className = 'col-md-6';
-    right.appendChild(buildTable(bottomHalf, midPoint));
+    const rightWrap = document.createElement('div');
+    rightWrap.className = 'table-responsive';
+    rightWrap.appendChild(buildTable(bottomHalf, midPoint));
+    right.appendChild(rightWrap);
     row.append(left, right);
     wrapper.appendChild(row);
     return wrapper;
@@ -241,12 +248,21 @@ function createRecapCard(sortedCountryNames, results) {
     title.className = 'm-0 results-headline';
     title.textContent = 'Contest Recap & Highlights';
 
+    const actionsWrap = document.createElement('div');
+    actionsWrap.className = 'd-flex flex-wrap align-items-center gap-2';
+
+    if (state.finalResults && state.finalResults.results === results) {
+        actionsWrap.appendChild(createSaveHistoryButton(state.finalResults));
+    }
+
     const exportBtn = document.createElement('button');
     exportBtn.type = 'button';
     exportBtn.className = 'btn btn-outline-secondary btn-sm';
     exportBtn.innerHTML = '<i class="bi bi-image" aria-hidden="true"></i>Export Recap PNG';
     exportBtn.addEventListener('click', () => exportElementAsPng(card, 'eurovision_recap'));
-    header.append(title, exportBtn);
+    actionsWrap.appendChild(exportBtn);
+
+    header.append(title, actionsWrap);
     card.appendChild(header);
 
     const grid = document.createElement('div');

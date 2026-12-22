@@ -1,14 +1,23 @@
 import { state, utils } from './state.js';
 
 let autosaveCallback = null;
+let customSyncCallback = null;
 let eventsBound = false;
 
 export function setAutosaveScheduler(fn) {
     autosaveCallback = typeof fn === 'function' ? fn : null;
 }
 
+export function setCustomSyncHandler(fn) {
+    customSyncCallback = typeof fn === 'function' ? fn : null;
+}
+
 function notifyAutosave() {
     autosaveCallback?.();
+}
+
+function notifyCustomSync() {
+    customSyncCallback?.();
 }
 
 function getOddsBounds() {
@@ -241,6 +250,26 @@ export function createCountryTable(containerId, countries) {
             const nameSpan = td.querySelector('.country-name');
             nameSpan.textContent = countryName + ' ';
             nameSpan.appendChild(utils.makeFlagSpan(countryName, 'ms-2'));
+
+            if (containerId === 'customContestants') {
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'custom-remove-btn';
+                delBtn.title = `Remove ${countryName}`;
+                delBtn.setAttribute('aria-label', `Remove ${countryName}`);
+                delBtn.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+                delBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    state.customContestants = state.customContestants.filter(n => n !== countryName);
+                    delete state.customcountryCodeMap[countryName];
+                    delete state.customFlagMap[countryName];
+                    rebuildCustomTable();
+                    notifyCustomSync();
+                    notifyAutosave();
+                });
+                td.querySelector('.checkbox-container')?.appendChild(delBtn);
+            }
 
             const genreSelect = td.querySelector('.genre-select');
             genreSelect.innerHTML = genreOptions;
@@ -730,6 +759,8 @@ export function initContestants() {
         if (codeEl) codeEl.value = '';
         if (flagEl) flagEl.value = '';
         rebuildCustomTable();
+        notifyCustomSync();
+        notifyAutosave();
     });
 
     document.getElementById('export_custom')?.addEventListener('click', async () => {
@@ -776,6 +807,8 @@ export function initContestants() {
         });
 
         rebuildCustomTable();
+        notifyCustomSync();
+        notifyAutosave();
         alert('Imported!');
     });
 

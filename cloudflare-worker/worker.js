@@ -1,3 +1,5 @@
+import { handleApiRequest } from './lib/api.js';
+
 const ALLOWED_EXTENDED_KEYS = new Set([
     'lastPlace',
     'most12s',
@@ -19,8 +21,8 @@ const MAX_IP_ENTRIES_PER_CONTEST = 2;
 
 const CORS_HEADERS = {
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Host-Token, X-Voter-Token'
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Host-Token, X-Voter-Token'
 };
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
@@ -744,6 +746,10 @@ export default {
         const url = new URL(request.url);
         const path = url.pathname.replace(/\/+$/, '') || '/';
         try {
+            if (path.startsWith('/api/')) {
+                return await handleApiRequest(request, env, ctx, url, path, CORS_HEADERS);
+            }
+
             if (request.method === 'GET' && (path === '/' || path === '/leaderboard')) {
                 return await handleGetLeaderboard(request, env, ctx);
             }

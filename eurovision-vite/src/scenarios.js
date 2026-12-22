@@ -280,12 +280,13 @@ export function applyScenarioData(scenario) {
     if (roEl) roEl.checked = state.simulateRunningOrder;
 
     if (scenario.playerVote && typeof scenario.playerVote === 'object') {
+        const padBallot = (arr) => Array.from({ length: 10 }, (_, i) => (Array.isArray(arr) && typeof arr[i] === 'string') ? arr[i] : '');
         state.playerVote = {
             enabled: Boolean(scenario.playerVote.enabled),
             voteAs: scenario.playerVote.voteAs || '__GUEST__',
             mode: scenario.playerVote.mode || 'both',
-            jury: Array.isArray(scenario.playerVote.jury) ? [...scenario.playerVote.jury.slice(0, 10)] : Array(10).fill(''),
-            tele: Array.isArray(scenario.playerVote.tele) ? [...scenario.playerVote.tele.slice(0, 10)] : Array(10).fill('')
+            jury: padBallot(scenario.playerVote.jury),
+            tele: padBallot(scenario.playerVote.tele)
         };
     } else {
         state.playerVote = {
@@ -624,7 +625,9 @@ export function initScenarios() {
             const raw = localStorage.getItem(AUTOSAVE_KEY);
             if (!raw) return;
             const saved = JSON.parse(raw);
-            if (!saved || (!saved.selectedCountriesData?.length && !saved.customContestants?.length)) return;
+            const hasSavedCountries = Array.isArray(saved?.selectedCountriesData) && saved.selectedCountriesData.length > 0;
+            const hasSavedCustom = Array.isArray(saved?.customContestants) && saved.customContestants.length > 0;
+            if (!saved || typeof saved !== 'object' || (!hasSavedCountries && !hasSavedCustom)) return;
 
             const banner = document.getElementById('autosaveBanner');
             const msg = document.getElementById('autosaveMessage');

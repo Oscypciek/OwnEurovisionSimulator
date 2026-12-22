@@ -7,16 +7,18 @@
     <meta name="theme-color" content="#131311">
     <meta name="darkreader-lock">
     <title>Eurovision Simulator — Broadcast Edition</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232F54FF'/%3E%3Cpath d='M32 13l5.1 13.8 14.4.8-11.2 9.1 3.7 14.1L32 43.1l-12 7.7 3.7-14.1-11.2-9.1 14.4-.8z' fill='%23E5A924'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flag-icon-css/3.5.0/css/flag-icon.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="./src/styles.css">
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
-    <script type="module" src="./src/main.js"></script>
+  <script type="module" crossorigin src="./assets/main-C4kaAvFT.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/dynamic-voting-1VdVwt4e.js">
+  <link rel="stylesheet" crossorigin href="./assets/dynamic-voting-CXtfbvY6.css">
 </head>
 
 <body class="dark-mode">
@@ -69,6 +71,9 @@
                 <a href="fan-contest.html" class="btn btn-sm btn-outline-secondary" title="Open the separate Fan Contest page (Beta)">
                     <i class="bi bi-vinyl-fill" aria-hidden="true"></i>Fan Contest <span class="badge bg-warning">BETA</span>
                 </a>
+                <button id="toggleCommunityBtn" type="button" class="btn btn-sm btn-outline-secondary" title="Browse public scenarios, saved results, and themes" aria-pressed="false">
+                    <i class="bi bi-compass-fill" aria-hidden="true"></i>Community
+                </button>
                 <button id="toggleLeaderboardBtn" type="button" class="btn btn-sm btn-outline-secondary" title="Show or hide global leaderboard">
                     <i class="bi bi-trophy-fill" aria-hidden="true"></i>Leaderboard
                 </button>
@@ -83,6 +88,12 @@
                 </button>
                 <button id="toggleDarkMode" type="button" class="btn btn-sm btn-outline-secondary" title="Toggle light/dark theme">
                     <i class="bi bi-sun-fill" aria-hidden="true"></i>Light mode
+                </button>
+                <button id="toggleThemeStudioBtn" type="button" class="btn btn-sm btn-outline-secondary" title="Customize colors, fonts, card style, and layout">
+                    <i class="bi bi-palette-fill" aria-hidden="true"></i>Themes
+                </button>
+                <button id="accountHeaderBtn" type="button" class="btn btn-sm btn-outline-secondary account-header-btn" title="Sign in or create an optional account for Cloud Sync &amp; History">
+                    <i class="bi bi-person-circle" aria-hidden="true"></i>Sign In
                 </button>
             </nav>
         </header>
@@ -138,7 +149,83 @@
                                 <i class="bi bi-arrow-right" aria-hidden="true"></i>Open Fan Contest
                             </a>
                         </article>
+
+                        <article class="mode-option-card">
+                            <div>
+                                <div class="mode-option-icon mb-3" aria-hidden="true">
+                                    <i class="bi bi-compass-fill"></i>
+                                </div>
+                                <h3>Community Hub</h3>
+                                <p>
+                                    Explore trending public scenarios, saved Grand Final results, and custom broadcast themes published by Eurovision fans.
+                                </p>
+                                <ul class="mode-option-features">
+                                    <li><i class="bi bi-check2" aria-hidden="true"></i>1-click Clone &amp; Play into Classic Simulator</li>
+                                    <li><i class="bi bi-check2" aria-hidden="true"></i>Follow creators &amp; browse public profiles</li>
+                                    <li><i class="bi bi-check2" aria-hidden="true"></i>Install community-made themes instantly</li>
+                                </ul>
+                            </div>
+                            <button id="enterCommunityBtn" type="button" class="btn btn-outline-primary btn-lg w-100">
+                                <i class="bi bi-compass" aria-hidden="true"></i>Open Community Hub
+                            </button>
+                        </article>
                     </div>
+                </div>
+            </section>
+
+            <!-- Community Hub View (non-destructive overlay view preserving simulator state) -->
+            <section id="communityHubView" class="community-hub-screen" style="display: none;" aria-labelledby="communityHubTitle">
+                <div class="card settings-card comm-header-card mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                        <div>
+                            <h2 id="communityHubTitle" class="h4 fw-bold mb-1">
+                                <i class="bi bi-compass-fill me-2" style="color: var(--accent);" aria-hidden="true"></i>Community Hub
+                            </h2>
+                            <p class="text-muted small mb-0">
+                                Discover trending contests, saved Grand Final results, and custom broadcast themes from the Eurovision community.
+                            </p>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button id="commPublishMineBtn" type="button" class="btn btn-primary btn-sm">
+                                <i class="bi bi-cloud-upload" aria-hidden="true"></i>Publish Mine
+                            </button>
+                            <button id="commRefreshBtn" type="button" class="btn btn-outline-secondary btn-sm" title="Refresh community feed">
+                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Refresh
+                            </button>
+                            <button id="commBackToSimBtn" type="button" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-sliders" aria-hidden="true"></i>Back to Simulator
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="comm-toolbar mt-3 pt-3">
+                        <div id="commFeedTabs" class="comm-tabs" role="tablist" aria-label="Feed sort">
+                            <button type="button" class="comm-tab-btn is-active" data-comm-tab="trending" role="tab" aria-selected="true">
+                                <i class="bi bi-fire" aria-hidden="true"></i>Trending
+                            </button>
+                            <button type="button" class="comm-tab-btn" data-comm-tab="following" role="tab" aria-selected="false">
+                                <i class="bi bi-people-fill" aria-hidden="true"></i>Following
+                            </button>
+                            <button type="button" class="comm-tab-btn" data-comm-tab="newest" role="tab" aria-selected="false">
+                                <i class="bi bi-clock" aria-hidden="true"></i>Newest
+                            </button>
+                        </div>
+
+                        <div id="commFilterPills" class="comm-filter-pills" role="group" aria-label="Content type filter">
+                            <button type="button" class="comm-pill-btn is-active" data-comm-filter="all" aria-pressed="true">All</button>
+                            <button type="button" class="comm-pill-btn" data-comm-filter="scenario" aria-pressed="false">Contests &amp; Scenarios</button>
+                            <button type="button" class="comm-pill-btn" data-comm-filter="history" aria-pressed="false">Saved Results</button>
+                            <button type="button" class="comm-pill-btn" data-comm-filter="themes" aria-pressed="false">Themes</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="commFeedGrid" class="comm-feed-grid" aria-live="polite"></div>
+
+                <div id="commLoadMoreWrap" class="justify-content-center mt-4" style="display: none;">
+                    <button id="commLoadMoreBtn" type="button" class="btn btn-outline-primary">
+                        <i class="bi bi-plus-circle" aria-hidden="true"></i>Load more
+                    </button>
                 </div>
             </section>
 
@@ -147,7 +234,7 @@
                 <div class="card menu-card">
                     <div class="card-body">
                         <!-- Primary Run -->
-                        <div class="menu-section">
+                        <div class="menu-section" data-command-section="run">
                             <span class="menu-section-title"><i class="bi bi-play-circle" aria-hidden="true"></i>Run</span>
                             <button id="generateButton" type="button" class="btn menu-btn-hero" title="Run the contest with the current settings">
                                 <i class="bi bi-play-fill" aria-hidden="true"></i>Generate
@@ -158,7 +245,7 @@
                         </div>
 
                         <!-- View static results -->
-                        <div class="menu-section">
+                        <div class="menu-section" data-command-section="results">
                             <span class="menu-section-title"><i class="bi bi-table" aria-hidden="true"></i>Results</span>
                             <button id="finaleButton" type="button" class="btn btn-sm btn-success" disabled title="Show the Grand Final results table and charts">
                                 <i class="bi bi-trophy-fill" aria-hidden="true"></i>Final
@@ -172,7 +259,7 @@
                         </div>
 
                         <!-- Live broadcast -->
-                        <div class="menu-section">
+                        <div class="menu-section" data-command-section="live">
                             <span class="menu-section-title"><i class="bi bi-broadcast" aria-hidden="true"></i>Live</span>
                             <button id="simulateSemiDrawButton" type="button" class="btn btn-sm btn-secondary" disabled title="Animate the semi-final allocation draw">
                                 <i class="bi bi-shuffle" aria-hidden="true"></i>Semi Draw
@@ -189,7 +276,7 @@
                         </div>
 
                         <!-- Presets -->
-                        <div class="menu-section">
+                        <div class="menu-section" data-command-section="presets">
                             <span class="menu-section-title"><i class="bi bi-stars" aria-hidden="true"></i>Presets</span>
                             <button id="big5HostButton" type="button" class="btn btn-sm btn-secondary" title="Auto-select France, Germany, Italy, Spain, UK + a host country (marked AQ, fills out to 27)">
                                 Big 5 + Host
@@ -203,13 +290,16 @@
                         </div>
 
                         <!-- Scenarios & Export -->
-                        <div class="menu-section">
+                        <div class="menu-section" data-command-section="file">
                             <span class="menu-section-title"><i class="bi bi-folder2" aria-hidden="true"></i>File</span>
                             <button id="saveScenarioButton" type="button" class="btn btn-sm btn-secondary" title="Download the current setup as a JSON scenario file">
                                 <i class="bi bi-floppy" aria-hidden="true"></i>Save
                             </button>
                             <button id="loadScenarioButton" type="button" class="btn btn-sm btn-secondary" title="Load a scenario from a saved JSON file">
                                 <i class="bi bi-folder2-open" aria-hidden="true"></i>Load
+                            </button>
+                            <button id="cloudScenarioButton" type="button" class="btn btn-sm btn-secondary" title="Save or load scenarios from your cloud account">
+                                <i class="bi bi-cloud" aria-hidden="true"></i>Cloud
                             </button>
                             <input type="file" id="loadScenarioInput" style="display: none;" accept=".json" aria-label="Load scenario JSON file">
                             <button id="shareLinkButton" type="button" class="btn btn-sm btn-secondary" title="Copy a URL containing the current scenario">

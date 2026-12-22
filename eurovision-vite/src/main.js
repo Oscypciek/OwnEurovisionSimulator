@@ -1,5 +1,20 @@
 import { state, initState, loadData } from './state.js';
 import { initFestive } from './festive.js';
+import { initAuth } from './auth.js';
+import {
+    initAccountUI,
+    notifyCustomContestantsChanged,
+    createSaveHistoryButton,
+    maybeAutoSaveSimulation
+} from './account-ui.js';
+import {
+    initCommunity,
+    closeCommunityView,
+    isCommunityViewOpen,
+    registerThemeApplier,
+    registerThemePreviewer
+} from './community.js';
+import { initThemeStudio, applyStudioTheme, previewCommunityTheme } from './theme-studio.js';
 import { saveResult, computeExtendedStats, loadLeaderboard, initSecretStats } from './leaderboard.js';
 import {
     initContestants,
@@ -11,7 +26,9 @@ import {
     randomizeScenographies,
     applyCountryFilter,
     updateGenreLikeabilityUI,
-    updateScenographyLikeabilityUI
+    updateScenographyLikeabilityUI,
+    rebuildCustomTable,
+    setCustomSyncHandler
 } from './contestants.js';
 import { calculateGenreBonus, generateVotingResults, runContest, tiebreaker } from './voting.js';
 import {
@@ -21,7 +38,7 @@ import {
     refreshExportButtons
 } from './results.js';
 import { initDynamicVoting, cancelActiveAnimations } from './dynamic-voting.js';
-import { initScenarios, clearAutosave } from './scenarios.js';
+import { initScenarios, clearAutosave, collectScenarioData, applyScenarioData } from './scenarios.js';
 
 // Landing mode chooser vs direct simulator entry (redirect fan-contest deep links immediately)
 const initialHash = location.hash || '';
@@ -30,8 +47,10 @@ if (initialHash.startsWith('#contest=')) {
 } else {
     initState();
     initFestive();
+    initAuth();
     initSecretStats();
     initContestants();
+    setCustomSyncHandler(notifyCustomContestantsChanged);
     initResults();
     initDynamicVoting();
     initScenarios();
@@ -155,6 +174,10 @@ if (initialHash.startsWith('#contest=')) {
             );
         }
 
+        if (state.finalResults && state.finalResults.results) {
+            secondaryRow.appendChild(createSaveHistoryButton(state.finalResults, 'btn btn-sm btn-outline-primary'));
+        }
+
         hub.append(heading, status, primaryRow, secondaryRow);
         resultsDiv.appendChild(hub);
         state.activeExportTarget = null;
@@ -246,9 +269,11 @@ if (initialHash.startsWith('#contest=')) {
             finaleButton.disabled = false;
             dynamicESCVotingButton.disabled = false;
             dynamicVotingButton.disabled = false;
+            state.currentSimSavedHistoryId = null;
             refreshExportButtons();
 
             renderBroadcastHub(selectedCountries.length, hasSemiFinals);
+            maybeAutoSaveSimulation(state.finalResults);
 
             // Save winner + extended stats to leaderboard (non-blocking)
             const results = state.finalResults.results;
@@ -360,6 +385,7 @@ if (initialHash.startsWith('#contest=')) {
         state.finalResults = null;
         state.currentSemiFinal = 1;
         state.activeExportTarget = null;
+        state.currentSimSavedHistoryId = null;
 
         generateButton.disabled = false;
         semiFinal1Button.disabled = true;
@@ -395,6 +421,10 @@ if (initialHash.startsWith('#contest=')) {
     document.getElementById('toggleLeaderboardBtn')?.addEventListener('click', () => {
         const row = document.getElementById('leaderboardRow');
         if (!row) return;
+        if (isCommunityViewOpen()) {
+            closeCommunityView();
+            showLandingChooser(false);
+        }
         if (row.style.display === 'none') {
             row.style.display = '';
             loadLeaderboard();
@@ -579,20 +609,50 @@ if (initialHash.startsWith('#contest=')) {
     });
 
     function showLandingChooser(show) {
+        if (show) {
+            closeCommunityView();
+        }
         const chooser = document.getElementById('modeChooser');
         document.body.classList.toggle('mode-choosing', show);
         if (chooser) chooser.style.display = show ? '' : 'none';
     }
 
     const params = new URLSearchParams(location.search);
-    const openSimDirect = params.get('mode') === 'simulator' || initialHash.startsWith('#s=');
+    const hasCommunityDeepLink = params.get('mode') === 'community'
+        || Boolean(params.get('profile'))
+        || Boolean(params.get('scenario'))
+        || initialHash.startsWith('#profile=')
+        || initialHash.startsWith('#scenario=');
+    const openSimDirect = params.get('mode') === 'simulator' || initialHash.startsWith('#s=') || hasCommunityDeepLink;
     showLandingChooser(!openSimDirect);
 
     document.getElementById('enterSimulatorBtn')?.addEventListener('click', () => {
+        closeCommunityView();
         showLandingChooser(false);
     });
     document.getElementById('showModeChooserBtn')?.addEventListener('click', () => {
         showLandingChooser(true);
+    });
+
+    initAccountUI({
+        page: 'simulator',
+        onCollectScenario: collectScenarioData,
+        onApplyScenario: applyScenarioData,
+        onCustomCountriesUpdated: rebuildCustomTable,
+        onShowSimulator: () => {
+            closeCommunityView();
+            showLandingChooser(false);
+        }
+    });
+
+    initThemeStudio();
+    registerThemeApplier((themeJson) => applyStudioTheme(themeJson, { persist: true }));
+    registerThemePreviewer((themeData, authorUsername) => previewCommunityTheme(themeData, authorUsername));
+
+    initCommunity({
+        onApplyScenario: applyScenarioData,
+        onEnterSimulator: () => showLandingChooser(false),
+        onShowModeChooser: () => showLandingChooser(true)
     });
 
     // Bootstrap app data
