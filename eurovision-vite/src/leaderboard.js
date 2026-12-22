@@ -232,7 +232,7 @@ function writeLeaderboardCache(data) {
     }
 }
 
-async function fetchAggregatedStats(forceRefresh = false) {
+export async function fetchAggregatedStats(forceRefresh = false, { signal, fallbackToLocal = false } = {}) {
     if (!forceRefresh) {
         const cached = readLeaderboardCache();
         if (cached) return cached;
@@ -243,19 +243,28 @@ async function fetchAggregatedStats(forceRefresh = false) {
         return readLocalStats();
     }
 
-    const resp = await fetch(`${apiBase}/leaderboard`);
-    if (!resp.ok) {
-        throw new Error(`Leaderboard API HTTP ${resp.status}`);
+    try {
+        const resp = await fetch(`${apiBase}/leaderboard`, signal ? { signal } : undefined);
+        if (!resp.ok) {
+            throw new Error(`Leaderboard API HTTP ${resp.status}`);
+        }
+        const json = await resp.json();
+        const result = {
+            source: 'global',
+            totalSims: json.totalSims || 0,
+            winCounts: json.winCounts || {},
+            extended: json.extended || {}
+        };
+        writeLeaderboardCache(result);
+        return result;
+    } catch (err) {
+        if (err?.name === 'AbortError') throw err;
+        if (fallbackToLocal) {
+            const local = readLocalStats();
+            return { ...local, fallbackError: err.message };
+        }
+        throw err;
     }
-    const json = await resp.json();
-    const result = {
-        source: 'global',
-        totalSims: json.totalSims || 0,
-        winCounts: json.winCounts || {},
-        extended: json.extended || {}
-    };
-    writeLeaderboardCache(result);
-    return result;
 }
 
 function buildRankingTable(rows, countHeader, rateHeader, footerNote) {
@@ -476,9 +485,9 @@ function _showSecretLeaderboard() {
         <div id="secretLeaderboardTable" style="max-height: 500px; overflow-y: auto;"></div>
     </div></div></div>`;
 
-    const insertPoint = document.getElementById('leaderboardRow');
+    const insertPoint = document.getElementById('leaderboardRow') || document.getElementById('settingsRow');
     if (insertPoint && insertPoint.parentNode) {
-        insertPoint.parentNode.insertBefore(row, insertPoint.nextSibling);
+        insertPoint.parentNode.insertBefore(row, insertPoint);
     } else {
         document.querySelector('.eurovision-simulator')?.appendChild(row);
     }

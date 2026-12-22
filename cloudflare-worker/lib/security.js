@@ -11,7 +11,9 @@ export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 export const MAX_SCENARIO_BYTES = 200 * 1024; // 200 KB
 export const MAX_RESULTS_BYTES = 200 * 1024;  // 200 KB
 export const MAX_CUSTOM_COUNTRIES_BYTES = 200 * 1024; // 200 KB
-export const MAX_THEME_BYTES = 16 * 1024;     // 16 KB
+export const MAX_THEME_BYTES = 320 * 1024;    // 320 KB (supports compressed custom background)
+export const MAX_BG_DATA_URL_CHARS = 260000;  // ~190 KB decoded image
+export const MAX_BG_HTTPS_URL_CHARS = 2048;
 
 const encoder = new TextEncoder();
 
@@ -370,6 +372,9 @@ const ALLOWED_COMMAND_BAR_POSITIONS = new Set(['top', 'left', 'bottom']);
 const COMMAND_SECTIONS = ['run', 'results', 'live', 'presets', 'file'];
 const COMMAND_SECTIONS_SET = new Set(COMMAND_SECTIONS);
 const HIDEABLE_COMMAND_SECTIONS = new Set(['results', 'live', 'presets', 'file']);
+const ALLOWED_BG_FITS = new Set(['cover', 'contain', 'repeat']);
+const SAFE_DATA_IMAGE_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const UNSAFE_BG_URL_CHARS = /[\s"'()<>\\;\x00-\x1F\x7F]/;
 
 const DANGEROUS_CSS_PATTERN = /(?:url\s*\(|@import|expression\s*\(|javascript:|behavior\s*:|-moz-binding|[;{}<>\\\n\r])/i;
 
@@ -521,6 +526,79 @@ function sanitizeThemeLayout(rawLayout) {
     };
 }
 
+export function sanitizeThemeBackground(rawBg) {
+    if (rawBg === undefined || rawBg === null) return { value: null };
+    if (typeof rawBg !== 'object' || Array.isArray(rawBg)) {
+        return { error: 'theme_json.background must be a JSON object.' };
+    }
+
+    let image = '';
+    if (rawBg.image !== undefined && rawBg.image !== null && rawBg.image !== '') {
+        if (typeof rawBg.image !== 'string') {
+            return { error: 'background.image must be a string.' };
+        }
+        const trimmed = rawBg.image.trim();
+        if (trimmed) {
+            if (trimmed.startsWith('data:')) {
+                if (trimmed.length > MAX_BG_DATA_URL_CHARS) {
+                    return { error: 'Uploaded background image is too large (max ~190KB).' };
+                }
+                if (!SAFE_DATA_IMAGE_PATTERN.test(trimmed)) {
+                    return { error: 'Only base64-encoded PNG, JPEG, or WebP data images are allowed (SVG is forbidden).' };
+                }
+                image = trimmed;
+            } else if (trimmed.startsWith('https://')) {
+                if (UNSAFE_BG_URL_CHARS.test(trimmed)) {
+                    return { error: 'background.image contains disallowed characters.' };
+                }
+                if (trimmed.length > MAX_BG_HTTPS_URL_CHARS) {
+                    return { error: 'background.image URL is too long (max 2048 characters).' };
+                }
+                let parsed;
+                try {
+                    parsed = new URL(trimmed);
+                } catch {
+                    return { error: 'background.image must be a valid https:// URL.' };
+                }
+                if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+                    return { error: 'background.image must use https:// without credentials.' };
+                }
+                image = trimmed;
+            } else {
+                return { error: 'background.image must be an https:// URL or a PNG/JPEG/WebP data image.' };
+            }
+        }
+    }
+
+    let fit = 'cover';
+    if (rawBg.fit !== undefined) {
+        if (typeof rawBg.fit !== 'string' || !ALLOWED_BG_FITS.has(rawBg.fit)) {
+            return { error: 'Invalid background.fit. Allowed values: cover, contain, repeat.' };
+        }
+        fit = rawBg.fit;
+    }
+
+    let overlay = 0.55;
+    if (rawBg.overlay !== undefined) {
+        const n = Number(rawBg.overlay);
+        if (!Number.isFinite(n)) {
+            return { error: 'background.overlay must be a number between 0 and 0.92.' };
+        }
+        overlay = Math.round(Math.min(0.92, Math.max(0, n)) * 100) / 100;
+    }
+
+    let blur = 0;
+    if (rawBg.blur !== undefined) {
+        const n = Number(rawBg.blur);
+        if (!Number.isFinite(n)) {
+            return { error: 'background.blur must be a number between 0 and 24.' };
+        }
+        blur = Math.round(Math.min(24, Math.max(0, n)) * 10) / 10;
+    }
+
+    return { value: { image, fit, overlay, blur } };
+}
+
 export function sanitizeThemeJson(raw) {
     const parsedCheck = parseAndValidateJsonPayload(raw, MAX_THEME_BYTES, 'theme_json');
     if (parsedCheck.error) {
@@ -609,6 +687,9 @@ export function sanitizeThemeJson(raw) {
     const layoutCheck = sanitizeThemeLayout(input.layout);
     if (layoutCheck.error) return { error: layoutCheck.error };
 
+    const bgCheck = sanitizeThemeBackground(input.background);
+    if (bgCheck.error) return { error: bgCheck.error };
+
     const sanitized = {
         version: 1,
         baseMode,
@@ -622,6 +703,9 @@ export function sanitizeThemeJson(raw) {
     }
     if (layoutCheck.value) {
         sanitized.layout = layoutCheck.value;
+    }
+    if (bgCheck.value) {
+        sanitized.background = bgCheck.value;
     }
 
     const serialized = JSON.stringify(sanitized);

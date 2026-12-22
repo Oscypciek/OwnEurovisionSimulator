@@ -4098,3 +4098,157 @@ body[data-table-density="compact"] .selection-table td {
     font-weight: 600;
     max-width: calc(100vw - 2rem);
 }
+
+/* ==========================================================================
+   v2.0: Hall of Fame (Community Leaderboard) & Custom Background Layer
+   ========================================================================== */
+
+.comm-hof-card {
+    padding: 1.25rem 1.35rem;
+}
+
+.comm-creators-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.comm-creator-rank-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-alt);
+    border: 1px solid var(--border-subtle);
+}
+
+.comm-rank-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    padding: 0.2rem 0.45rem;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    flex-shrink: 0;
+}
+
+.comm-rank-pill.is-gold {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--text-on-gold);
+}
+
+.comm-rank-pill.is-silver {
+    background: var(--pts-10-bg);
+    border-color: var(--pts-10-bg);
+    color: var(--pts-10-text);
+}
+
+.comm-rank-pill.is-bronze {
+    background: var(--pts-8-bg);
+    border-color: var(--pts-8-bg);
+    color: var(--pts-8-text);
+}
+
+.comm-creator-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.comm-metric-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
+
+.comm-metric-chip strong {
+    color: var(--text-primary);
+}
+
+.comm-metric-chip .bi-heart-fill {
+    color: var(--status-bad);
+}
+
+.comm-metric-chip .bi-people-fill {
+    color: var(--accent);
+}
+
+/* Custom Background Fixed Layer (z-index: -1, never blurs modals/drawers/exports) */
+.ts-custom-bg-layer {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+    background-color: var(--bg-canvas);
+}
+
+.ts-custom-bg-image {
+    position: absolute;
+    inset: -28px;
+    background-position: center center;
+    will-change: filter;
+}
+
+.ts-custom-bg-overlay {
+    position: absolute;
+    inset: 0;
+    background-color: var(--bg-canvas);
+    opacity: 0.55;
+    transition: opacity 0.12s ease;
+}
+
+body[data-has-custom-bg="1"] {
+    background-color: transparent !important;
+    background-image: none !important;
+}
+
+.ts-bg-preview-box {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.4rem 0.55rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface-alt);
+}
+
+.ts-bg-preview-thumb {
+    width: 48px;
+    height: 32px;
+    object-fit: cover;
+    border-radius: 4px;
+    border: 1px solid var(--border-strong);
+    flex-shrink: 0;
+}
+
+@media (max-width: 575px) {
+    .comm-tab-btn {
+        font-size: 0.78rem;
+        padding: 0.35rem 0.55rem;
+    }
+
+    .comm-hof-card {
+        padding: 1rem;
+    }
+
+    .comm-creator-rank-row {
+        padding: 0.6rem 0.7rem;
+    }
+}

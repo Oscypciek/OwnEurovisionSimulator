@@ -1,5 +1,6 @@
 import { state, utils, ready } from './state.js';
 import { apiFetch, isAuthenticated } from './auth.js';
+import { fetchAggregatedStats } from './leaderboard.js';
 import {
     openAuthModal,
     openAccountModal,
@@ -18,14 +19,20 @@ let communityConfig = {
 let customThemeApplier = null;
 let customThemePreviewer = null;
 let communityInitialized = false;
-let currentTab = 'trending'; // 'trending' | 'following' | 'newest'
+let currentTab = 'trending'; // 'trending' | 'following' | 'newest' | 'leaderboard'
 let currentFilter = 'all';   // 'all' | 'scenario' | 'history' | 'themes'
+let currentHofView = 'countries'; // 'countries' | 'creators'
+let currentCountryMetric = 'wins'; // 'wins' | 'most12s' | 'highestTeleScore' | 'highestJuryScore' | 'lastPlace'
+let currentCreatorSort = 'composite'; // 'composite' | 'likes' | 'followers' | 'clones'
 let currentOffset = 0;
 let currentHasMore = false;
 let currentItems = [];
 let isLoadingMore = false;
 let feedRequestSeq = 0;
 let feedAbortController = null;
+let hofRequestSeq = 0;
+let hofAbortController = null;
+let cachedCountryStats = null;
 let profileRequestSeq = 0;
 let feedLoadedOnce = false;
 let activeProfileData = null;
@@ -171,12 +178,15 @@ function syncCommunityHeaderState() {
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
 }
 
-export function openCommunityView({ tab, filter, forceRefresh = false } = {}) {
-    if (tab && ['trending', 'following', 'newest'].includes(tab)) {
+export function openCommunityView({ tab, filter, hofView, forceRefresh = false } = {}) {
+    if (tab && ['trending', 'following', 'newest', 'leaderboard'].includes(tab)) {
         currentTab = tab;
     }
     if (filter && ['all', 'scenario', 'history', 'themes'].includes(filter)) {
         currentFilter = filter;
+    }
+    if (hofView && ['countries', 'creators'].includes(hofView)) {
+        currentHofView = hofView;
     }
 
     document.body.classList.remove('mode-choosing');
@@ -190,7 +200,9 @@ export function openCommunityView({ tab, filter, forceRefresh = false } = {}) {
     syncCommunityHeaderState();
     syncCommunityControlsUI();
 
-    if (!feedLoadedOnce || forceRefresh || tab || filter) {
+    if (currentTab === 'leaderboard') {
+        loadHallOfFame({ forceRefresh });
+    } else if (!feedLoadedOnce || forceRefresh || tab || filter) {
         loadCommunityFeed({ reset: true });
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -578,11 +590,20 @@ function buildThemeCard(item, { showCreator = true } = {}) {
     modeBadge.className = 'badge bg-secondary';
     modeBadge.textContent = item.theme_json?.baseMode === 'light' ? 'Light Base' : 'Dark Base';
 
+    metaRow.appendChild(modeBadge);
+
+    if (item.theme_json?.background?.image) {
+        const bgBadge = document.createElement('span');
+        bgBadge.className = 'badge bg-info text-dark';
+        bgBadge.innerHTML = '<i class="bi bi-image me-1" aria-hidden="true"></i>Custom BG';
+        metaRow.appendChild(bgBadge);
+    }
+
     const installsBadge = document.createElement('span');
     installsBadge.className = 'small text-muted tabular-nums';
     installsBadge.textContent = `${item.installs_count || 0} installs`;
 
-    metaRow.append(modeBadge, installsBadge);
+    metaRow.appendChild(installsBadge);
     body.appendChild(metaRow);
 
     const footer = document.createElement('div');
@@ -660,6 +681,8 @@ function buildThemeCard(item, { showCreator = true } = {}) {
 // =============================================================================
 
 function syncCommunityControlsUI() {
+    const isLeaderboard = currentTab === 'leaderboard';
+
     document.querySelectorAll('#commFeedTabs [data-comm-tab]').forEach(btn => {
         const active = btn.dataset.commTab === currentTab;
         btn.classList.toggle('is-active', active);
@@ -670,6 +693,23 @@ function syncCommunityControlsUI() {
         btn.classList.toggle('is-active', active);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    document.querySelectorAll('#commHofTogglePills [data-hof-view]').forEach(btn => {
+        const active = btn.dataset.hofView === currentHofView;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    const filterPills = document.getElementById('commFilterPills');
+    const hofPills = document.getElementById('commHofTogglePills');
+    const feedGrid = document.getElementById('commFeedGrid');
+    const hofWrap = document.getElementById('commLeaderboardView');
+    const loadMoreWrap = document.getElementById('commLoadMoreWrap');
+
+    if (filterPills) filterPills.style.display = isLeaderboard ? 'none' : '';
+    if (hofPills) hofPills.style.display = isLeaderboard ? '' : 'none';
+    if (feedGrid) feedGrid.style.display = isLeaderboard ? 'none' : '';
+    if (hofWrap) hofWrap.style.display = isLeaderboard ? '' : 'none';
+    if (loadMoreWrap && isLeaderboard) loadMoreWrap.style.display = 'none';
 }
 
 function renderEmptyFeedState(titleText, bodyText, actionBtn = null) {
@@ -753,6 +793,10 @@ function renderCommunityItems(append = false) {
 }
 
 export async function loadCommunityFeed({ reset = true, _retriedAnon = false } = {}) {
+    if (currentTab === 'leaderboard') {
+        await loadHallOfFame({ forceRefresh: reset });
+        return;
+    }
     if (!reset && isLoadingMore) return;
 
     const grid = document.getElementById('commFeedGrid');
@@ -885,6 +929,272 @@ export async function loadCommunityFeed({ reset = true, _retriedAnon = false } =
             isLoadingMore = false;
             if (loadMoreBtn) loadMoreBtn.disabled = false;
         }
+    }
+}
+
+// =============================================================================
+// Hall of Fame / Leaderboard Tab (Global Countries + Top Creators)
+// =============================================================================
+
+const COUNTRY_METRICS = [
+    { key: 'wins', label: 'Most Wins', colHeader: 'Wins', rateHeader: 'Win Rate' },
+    { key: 'most12s', label: 'Most 12-Point Awards', colHeader: 'Top 12s', rateHeader: 'Share' },
+    { key: 'highestTeleScore', label: 'Top Televote', colHeader: 'Tele Wins', rateHeader: 'Share' },
+    { key: 'highestJuryScore', label: 'Top Jury', colHeader: 'Jury Wins', rateHeader: 'Share' },
+    { key: 'lastPlace', label: 'Most Last Places', colHeader: 'Last Places', rateHeader: 'Share' }
+];
+
+function renderGlobalCountriesPanel(container, stats) {
+    if (!container) return;
+    container.innerHTML = '';
+
+    const card = document.createElement('div');
+    card.className = 'card settings-card comm-hof-card';
+
+    const header = document.createElement('div');
+    header.className = 'd-flex flex-wrap justify-content-between align-items-center gap-2 mb-3';
+
+    const titleWrap = document.createElement('div');
+    const h3 = document.createElement('h3');
+    h3.className = 'h5 fw-bold m-0';
+    h3.innerHTML = '<i class="bi bi-trophy-fill me-2" style="color: var(--gold);" aria-hidden="true"></i>Global Country Hall of Fame';
+    const sub = document.createElement('div');
+    sub.className = 'small text-muted';
+    sub.textContent = stats.source === 'local'
+        ? 'Showing your local simulation records (offline fallback)'
+        : 'Aggregated across all simulations worldwide (Cloudflare Workers + D1)';
+    titleWrap.append(h3, sub);
+
+    const simsBadge = document.createElement('span');
+    simsBadge.className = 'badge bg-secondary tabular-nums';
+    simsBadge.textContent = stats.source === 'local'
+        ? `${Number(stats.totalSims || 0).toLocaleString()} local sims`
+        : `${Number(stats.totalSims || 0).toLocaleString()} global simulations`;
+
+    header.append(titleWrap, simsBadge);
+    card.appendChild(header);
+
+    const metricBar = document.createElement('div');
+    metricBar.className = 'comm-filter-pills mb-3';
+    COUNTRY_METRICS.forEach(m => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `comm-pill-btn${currentCountryMetric === m.key ? ' is-active' : ''}`;
+        btn.textContent = m.label;
+        btn.addEventListener('click', () => {
+            currentCountryMetric = m.key;
+            renderGlobalCountriesPanel(container, stats);
+        });
+        metricBar.appendChild(btn);
+    });
+    card.appendChild(metricBar);
+
+    const activeMetric = COUNTRY_METRICS.find(m => m.key === currentCountryMetric) || COUNTRY_METRICS[0];
+    const sourceMap = activeMetric.key === 'wins'
+        ? (stats.winCounts || {})
+        : (stats.extended?.[activeMetric.key] || {});
+    const totalBase = activeMetric.key === 'wins'
+        ? Number(stats.totalSims || 0)
+        : Object.values(sourceMap).reduce((sum, n) => sum + Number(n || 0), 0);
+
+    const rows = Object.entries(sourceMap)
+        .sort(([, a], [, b]) => Number(b) - Number(a))
+        .slice(0, 20)
+        .map(([country, cnt]) => ({
+            country,
+            count: Number(cnt || 0),
+            rate: totalBase > 0 ? ((Number(cnt || 0) / totalBase) * 100).toFixed(1) : '0.0'
+        }));
+
+    if (rows.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'text-center text-muted py-4 small';
+        empty.textContent = 'No records recorded for this category yet — generate a simulation to contribute!';
+        card.appendChild(empty);
+        container.appendChild(card);
+        return;
+    }
+
+    const tableWrap = document.createElement('div');
+    tableWrap.className = 'table-responsive';
+    const table = document.createElement('table');
+    table.className = 'table table-striped eurovision-table mb-0';
+    table.innerHTML = `<thead><tr><th class="text-center">#</th><th>Country</th><th class="points">${utils.escapeHtml(activeMetric.colHeader)}</th><th class="points">${utils.escapeHtml(activeMetric.rateHeader)}</th></tr></thead><tbody></tbody>`;
+    const tbody = table.tBodies[0];
+
+    rows.forEach((row, idx) => {
+        const tr = document.createElement('tr');
+        const tdRank = document.createElement('td');
+        tdRank.className = 'text-center fw-bold tabular-nums';
+        tdRank.textContent = String(idx + 1);
+
+        const tdCountry = document.createElement('td');
+        tdCountry.append(utils.makeFlagSpan(row.country, 'me-2'), document.createTextNode(row.country));
+
+        const tdCount = document.createElement('td');
+        tdCount.className = 'points fw-bold tabular-nums';
+        tdCount.textContent = String(row.count);
+
+        const tdRate = document.createElement('td');
+        tdRate.className = 'points tabular-nums';
+        tdRate.textContent = `${row.rate}%`;
+
+        tr.append(tdRank, tdCountry, tdCount, tdRate);
+        tbody.appendChild(tr);
+    });
+
+    tableWrap.appendChild(table);
+    card.appendChild(tableWrap);
+    container.appendChild(card);
+}
+
+function renderTopCreatorsPanel(container, creators) {
+    if (!container) return;
+    container.innerHTML = '';
+
+    const card = document.createElement('div');
+    card.className = 'card settings-card comm-hof-card';
+
+    const header = document.createElement('div');
+    header.className = 'd-flex flex-wrap justify-content-between align-items-center gap-2 mb-3';
+
+    const titleWrap = document.createElement('div');
+    const h3 = document.createElement('h3');
+    h3.className = 'h5 fw-bold m-0';
+    h3.innerHTML = '<i class="bi bi-award-fill me-2" style="color: var(--gold);" aria-hidden="true"></i>Top Community Creators';
+    const sub = document.createElement('div');
+    sub.className = 'small text-muted';
+    sub.textContent = 'Ranked across public scenarios, published themes, saved results, and followers';
+    titleWrap.append(h3, sub);
+
+    const sortBar = document.createElement('div');
+    sortBar.className = 'comm-filter-pills';
+    const sortOptions = [
+        ['composite', 'Top Ranked'],
+        ['likes', 'Most Likes'],
+        ['followers', 'Followers'],
+        ['clones', 'Clones & Installs']
+    ];
+    sortOptions.forEach(([key, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `comm-pill-btn${currentCreatorSort === key ? ' is-active' : ''}`;
+        btn.textContent = label;
+        btn.addEventListener('click', () => {
+            if (currentCreatorSort === key) return;
+            currentCreatorSort = key;
+            loadHallOfFame({ forceRefresh: true });
+        });
+        sortBar.appendChild(btn);
+    });
+
+    header.append(titleWrap, sortBar);
+    card.appendChild(header);
+
+    if (!Array.isArray(creators) || creators.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'text-center text-muted py-4 small';
+        empty.textContent = 'No public creators ranked yet — publish a scenario or theme to claim #1!';
+        card.appendChild(empty);
+        container.appendChild(card);
+        return;
+    }
+
+    const list = document.createElement('div');
+    list.className = 'comm-creators-list';
+
+    creators.forEach((creator, idx) => {
+        const rank = Number(creator.rank || idx + 1);
+        const row = document.createElement('div');
+        row.className = 'comm-creator-rank-row';
+
+        const left = document.createElement('div');
+        left.className = 'd-flex align-items-center gap-2 min-w-0';
+
+        const rankBadge = document.createElement('span');
+        rankBadge.className = `comm-rank-pill tabular-nums${rank === 1 ? ' is-gold' : rank === 2 ? ' is-silver' : rank === 3 ? ' is-bronze' : ''}`;
+        rankBadge.textContent = `#${rank}`;
+
+        const userBtn = createCreatorButton({
+            username: creator.username,
+            avatar_flag: creator.avatar_flag
+        });
+
+        left.append(rankBadge, userBtn);
+
+        const metrics = document.createElement('div');
+        metrics.className = 'comm-creator-metrics';
+
+        const makeStat = (iconClass, val, label) => {
+            const span = document.createElement('span');
+            span.className = 'comm-metric-chip tabular-nums';
+            span.title = label;
+            span.innerHTML = `<i class="bi ${iconClass}" aria-hidden="true"></i><strong>${val}</strong> <span class="comm-metric-lbl">${label}</span>`;
+            return span;
+        };
+
+        metrics.append(
+            makeStat('bi-heart-fill', Number(creator.total_likes || 0), 'likes'),
+            makeStat('bi-download', Number(creator.total_uses || 0), 'uses'),
+            makeStat('bi-people-fill', Number(creator.followers_count || 0), 'followers'),
+            makeStat('bi-grid-fill', Number(creator.public_items || 0), 'public')
+        );
+
+        row.append(left, metrics);
+        list.appendChild(row);
+    });
+
+    card.appendChild(list);
+    container.appendChild(card);
+}
+
+export async function loadHallOfFame({ forceRefresh = false } = {}) {
+    const container = document.getElementById('commLeaderboardView');
+    if (!container) return;
+
+    if (hofAbortController) {
+        try { hofAbortController.abort(); } catch {}
+    }
+    hofAbortController = new AbortController();
+    const { signal } = hofAbortController;
+    const seq = ++hofRequestSeq;
+
+    container.innerHTML = '<div class="comm-empty-state"><div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div><span class="small text-muted">Loading Hall of Fame…</span></div>';
+
+    try {
+        if (currentHofView === 'countries') {
+            const stats = (!forceRefresh && cachedCountryStats)
+                ? cachedCountryStats
+                : await fetchAggregatedStats(forceRefresh, { signal, fallbackToLocal: true });
+            if (seq !== hofRequestSeq) return;
+            cachedCountryStats = stats;
+            renderGlobalCountriesPanel(container, stats);
+        } else {
+            const data = await apiFetch(
+                `/api/community/leaderboard?sort=${encodeURIComponent(currentCreatorSort)}`,
+                { signal, skipAuth: true }
+            );
+            if (seq !== hofRequestSeq) return;
+            renderTopCreatorsPanel(container, data?.creators || []);
+        }
+    } catch (err) {
+        if (err?.name === 'AbortError' || seq !== hofRequestSeq) return;
+        container.innerHTML = '';
+        const box = document.createElement('div');
+        box.className = 'comm-empty-state';
+        const h = document.createElement('h3');
+        h.className = 'h6 fw-bold mb-1';
+        h.textContent = 'Could not load Hall of Fame';
+        const p = document.createElement('p');
+        p.className = 'small text-muted mb-3';
+        p.textContent = err.message || 'Please try again shortly.';
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'btn btn-outline-secondary btn-sm';
+        retryBtn.textContent = 'Retry';
+        retryBtn.addEventListener('click', () => loadHallOfFame({ forceRefresh: true }));
+        box.append(h, p, retryBtn);
+        container.appendChild(box);
     }
 }
 
@@ -1219,7 +1529,13 @@ function handleCommunityDeepLinks() {
     }
 
     if (modeParam === 'community') {
-        openCommunityView();
+        const tabParam = params.get('tab');
+        openCommunityView(tabParam ? { tab: tabParam } : {});
+        return true;
+    }
+
+    if (modeParam === 'leaderboard') {
+        openCommunityView({ tab: 'leaderboard' });
         return true;
     }
 
@@ -1264,7 +1580,11 @@ export function initCommunity(options = {}) {
     });
 
     document.getElementById('commRefreshBtn')?.addEventListener('click', () => {
-        loadCommunityFeed({ reset: true });
+        if (currentTab === 'leaderboard') {
+            loadHallOfFame({ forceRefresh: true });
+        } else {
+            loadCommunityFeed({ reset: true });
+        }
     });
 
     document.querySelectorAll('#commFeedTabs [data-comm-tab]').forEach(btn => {
@@ -1273,7 +1593,21 @@ export function initCommunity(options = {}) {
             if (!nextTab || nextTab === currentTab) return;
             currentTab = nextTab;
             syncCommunityControlsUI();
-            loadCommunityFeed({ reset: true });
+            if (currentTab === 'leaderboard') {
+                loadHallOfFame({ forceRefresh: false });
+            } else {
+                loadCommunityFeed({ reset: true });
+            }
+        });
+    });
+
+    document.querySelectorAll('#commHofTogglePills [data-hof-view]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const nextView = btn.dataset.hofView;
+            if (!nextView || nextView === currentHofView) return;
+            currentHofView = nextView;
+            syncCommunityControlsUI();
+            loadHallOfFame({ forceRefresh: false });
         });
     });
 

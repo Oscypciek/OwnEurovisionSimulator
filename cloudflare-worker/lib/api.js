@@ -1203,6 +1203,89 @@ async function handleCommunityFeed(request, env, url, json) {
     return json({ items, tab, type, limit, offset, has_more: hasMore });
 }
 
+async function handleCommunityLeaderboard(env, url, json) {
+    const sortParam = (url.searchParams.get('sort') || 'composite').toLowerCase();
+    const sort = ['composite', 'likes', 'followers', 'clones'].includes(sortParam) ? sortParam : 'composite';
+
+    const orderMap = {
+        composite: 'composite_score DESC, total_likes DESC, followers_count DESC, u.created_at ASC',
+        likes: 'total_likes DESC, total_uses DESC, followers_count DESC, u.created_at ASC',
+        followers: 'followers_count DESC, total_likes DESC, total_uses DESC, u.created_at ASC',
+        clones: 'total_uses DESC, total_likes DESC, followers_count DESC, u.created_at ASC'
+    };
+
+    const sql = `
+        SELECT
+            u.username,
+            u.avatar_flag,
+            COALESCE(sc.pub_scenarios, 0) AS public_scenarios,
+            COALESCE(hi.pub_history, 0) AS public_history,
+            COALESCE(th.pub_themes, 0) AS public_themes,
+            (COALESCE(sc.pub_scenarios, 0) + COALESCE(hi.pub_history, 0) + COALESCE(th.pub_themes, 0)) AS public_items,
+            (COALESCE(sc.scen_likes, 0) + COALESCE(hi.hist_likes, 0) + COALESCE(th.theme_likes, 0)) AS total_likes,
+            (COALESCE(sc.scen_clones, 0) + COALESCE(th.theme_installs, 0)) AS total_uses,
+            COALESCE(fl.followers_count, 0) AS followers_count,
+            (
+                (COALESCE(sc.scen_likes, 0) + COALESCE(hi.hist_likes, 0) + COALESCE(th.theme_likes, 0)) * 3 +
+                (COALESCE(sc.scen_clones, 0) + COALESCE(th.theme_installs, 0)) * 2 +
+                COALESCE(fl.followers_count, 0) * 4 +
+                (COALESCE(sc.pub_scenarios, 0) + COALESCE(hi.pub_history, 0) + COALESCE(th.pub_themes, 0))
+            ) AS composite_score
+        FROM users u
+        LEFT JOIN (
+            SELECT user_id,
+                   COUNT(*) AS pub_scenarios,
+                   COALESCE(SUM(likes_count), 0) AS scen_likes,
+                   COALESCE(SUM(clones_count), 0) AS scen_clones
+            FROM cloud_scenarios
+            WHERE is_public = 1
+            GROUP BY user_id
+        ) sc ON sc.user_id = u.id
+        LEFT JOIN (
+            SELECT user_id,
+                   COUNT(*) AS pub_history,
+                   COALESCE(SUM(likes_count), 0) AS hist_likes
+            FROM sim_history
+            WHERE is_public = 1
+            GROUP BY user_id
+        ) hi ON hi.user_id = u.id
+        LEFT JOIN (
+            SELECT user_id,
+                   COUNT(*) AS pub_themes,
+                   COALESCE(SUM(likes_count), 0) AS theme_likes,
+                   COALESCE(SUM(installs_count), 0) AS theme_installs
+            FROM user_themes
+            WHERE is_public = 1
+            GROUP BY user_id
+        ) th ON th.user_id = u.id
+        LEFT JOIN (
+            SELECT following_id AS user_id, COUNT(*) AS followers_count
+            FROM follows
+            GROUP BY following_id
+        ) fl ON fl.user_id = u.id
+        WHERE (COALESCE(sc.pub_scenarios, 0) + COALESCE(hi.pub_history, 0) + COALESCE(th.pub_themes, 0) + COALESCE(fl.followers_count, 0)) > 0
+        ORDER BY ${orderMap[sort]}
+        LIMIT 25
+    `;
+
+    const res = await env.DB.prepare(sql).all();
+    const creators = (res.results || []).map((r, idx) => ({
+        rank: idx + 1,
+        username: r.username,
+        avatar_flag: r.avatar_flag || 'eu',
+        total_likes: Number(r.total_likes || 0),
+        total_uses: Number(r.total_uses || 0),
+        followers_count: Number(r.followers_count || 0),
+        public_items: Number(r.public_items || 0),
+        public_scenarios: Number(r.public_scenarios || 0),
+        public_history: Number(r.public_history || 0),
+        public_themes: Number(r.public_themes || 0),
+        score: Number(r.composite_score || 0)
+    }));
+
+    return json({ creators, sort });
+}
+
 async function handleGetCommunityScenario(request, env, json, id) {
     const auth = await authenticateRequest(request, env);
     const row = await env.DB.prepare(
@@ -1648,6 +1731,9 @@ export async function handleApiRequest(request, env, ctx, url, path, corsHeaders
     // --- Community Hub & Likes (NO open comments) ---
     if (method === 'GET' && path === '/api/community/feed') {
         return await handleCommunityFeed(request, env, url, json);
+    }
+    if (method === 'GET' && path === '/api/community/leaderboard') {
+        return await handleCommunityLeaderboard(env, url, json);
     }
     const commScenarioCloneMatch = path.match(/^\/api\/community\/scenarios\/([a-zA-Z0-9_-]{4,80})\/clone$/);
     if (commScenarioCloneMatch && method === 'POST') {

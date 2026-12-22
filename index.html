@@ -16,9 +16,9 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.1.3/js/bootstrap.bundle.min.js"></script>
-  <script type="module" crossorigin src="./assets/main-C4kaAvFT.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/dynamic-voting-1VdVwt4e.js">
-  <link rel="stylesheet" crossorigin href="./assets/dynamic-voting-CXtfbvY6.css">
+  <script type="module" crossorigin src="./assets/main-Dyif7kvM.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/dynamic-voting-Duy-DjA2.js">
+  <link rel="stylesheet" crossorigin href="./assets/dynamic-voting-CWyChgqR.css">
 </head>
 
 <body class="dark-mode">
@@ -71,11 +71,8 @@
                 <a href="fan-contest.html" class="btn btn-sm btn-outline-secondary" title="Open the separate Fan Contest page (Beta)">
                     <i class="bi bi-vinyl-fill" aria-hidden="true"></i>Fan Contest <span class="badge bg-warning">BETA</span>
                 </a>
-                <button id="toggleCommunityBtn" type="button" class="btn btn-sm btn-outline-secondary" title="Browse public scenarios, saved results, and themes" aria-pressed="false">
+                <button id="toggleCommunityBtn" type="button" class="btn btn-sm btn-outline-secondary" title="Browse public scenarios, saved results, themes, and Hall of Fame" aria-pressed="false">
                     <i class="bi bi-compass-fill" aria-hidden="true"></i>Community
-                </button>
-                <button id="toggleLeaderboardBtn" type="button" class="btn btn-sm btn-outline-secondary" title="Show or hide global leaderboard">
-                    <i class="bi bi-trophy-fill" aria-hidden="true"></i>Leaderboard
                 </button>
                 <button id="instructionsButton" type="button" class="btn btn-sm btn-outline-secondary" title="How this simulator works">
                     <i class="bi bi-question-circle" aria-hidden="true"></i>Help
@@ -209,6 +206,9 @@
                             <button type="button" class="comm-tab-btn" data-comm-tab="newest" role="tab" aria-selected="false">
                                 <i class="bi bi-clock" aria-hidden="true"></i>Newest
                             </button>
+                            <button type="button" class="comm-tab-btn" data-comm-tab="leaderboard" role="tab" aria-selected="false">
+                                <i class="bi bi-trophy-fill" aria-hidden="true"></i>Hall of Fame
+                            </button>
                         </div>
 
                         <div id="commFilterPills" class="comm-filter-pills" role="group" aria-label="Content type filter">
@@ -217,10 +217,21 @@
                             <button type="button" class="comm-pill-btn" data-comm-filter="history" aria-pressed="false">Saved Results</button>
                             <button type="button" class="comm-pill-btn" data-comm-filter="themes" aria-pressed="false">Themes</button>
                         </div>
+
+                        <div id="commHofTogglePills" class="comm-filter-pills" role="group" aria-label="Hall of Fame view" style="display: none;">
+                            <button type="button" class="comm-pill-btn is-active" data-hof-view="countries" aria-pressed="true">
+                                <i class="bi bi-globe-europe-africa me-1" aria-hidden="true"></i>Global Countries
+                            </button>
+                            <button type="button" class="comm-pill-btn" data-hof-view="creators" aria-pressed="false">
+                                <i class="bi bi-award-fill me-1" aria-hidden="true"></i>Top Creators
+                            </button>
+                        </div>
                     </div>
                 </div>
 
                 <div id="commFeedGrid" class="comm-feed-grid" aria-live="polite"></div>
+
+                <div id="commLeaderboardView" class="comm-hof-wrap" style="display: none;" aria-live="polite"></div>
 
                 <div id="commLoadMoreWrap" class="justify-content-center mt-4" style="display: none;">
                     <button id="commLoadMoreBtn" type="button" class="btn btn-outline-primary">
@@ -318,29 +329,6 @@
 
             <!-- Live Voting Output -->
             <div id="dynamicVotingArea" aria-live="polite"></div>
-
-            <!-- Global Leaderboard -->
-            <section id="leaderboardRow" class="mb-4" style="display: none;" aria-labelledby="leaderboardHeading">
-                <div class="card settings-card">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                        <div>
-                            <h2 id="leaderboardHeading" class="h5 m-0 fw-bold">
-                                <i class="bi bi-trophy-fill me-2" style="color: var(--gold);" aria-hidden="true"></i>Global Leaderboard
-                            </h2>
-                            <small class="text-muted">Top 10 countries by wins across all simulations worldwide</small>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-secondary" id="totalSimsBadge">0 simulations</span>
-                            <button id="refreshLeaderboardBtn" type="button" class="btn btn-outline-secondary btn-sm">
-                                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Refresh
-                            </button>
-                        </div>
-                    </div>
-                    <div id="leaderboardTable" class="mt-3" style="max-height: 420px; overflow-y: auto;">
-                        <div class="text-center text-muted py-4">Loading leaderboard…</div>
-                    </div>
-                </div>
-            </section>
 
             <!-- Main Configuration Workspace -->
             <section id="settingsRow" aria-labelledby="settingsHeading">

@@ -37,6 +37,19 @@ export const COMMAND_SECTIONS_META = [
 
 const DEFAULT_SECTION_ORDER = ['run', 'results', 'live', 'presets', 'file'];
 const HIDEABLE_SECTIONS = new Set(['results', 'live', 'presets', 'file']);
+const ALLOWED_BG_FITS = new Set(['cover', 'contain', 'repeat']);
+const SAFE_DATA_IMAGE_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const UNSAFE_BG_URL_CHARS = /[\s"'()<>\\;\x00-\x1F\x7F]/;
+const MAX_BG_DATA_URL_CHARS = 260000;
+const MAX_BG_UPLOAD_RAW_BYTES = 180 * 1024; // Strictly under 180 KB decoded
+const MAX_BG_HTTPS_URL_CHARS = 2048;
+
+const DEFAULT_BACKGROUND = {
+    image: '',
+    fit: 'cover',
+    overlay: 0.55,
+    blur: 0
+};
 
 export const THEME_PRESETS = [
     {
@@ -71,7 +84,8 @@ export const THEME_PRESETS = [
                 commandSectionsOrder: [...DEFAULT_SECTION_ORDER],
                 hiddenCommandSections: [],
                 workspaceSwap: false
-            }
+            },
+            background: { ...DEFAULT_BACKGROUND }
         }
     },
     {
@@ -267,6 +281,113 @@ function inferRadiusPreset(radiusMd) {
     return 'default';
 }
 
+export function sanitizeBackgroundImage(raw) {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+
+    if (trimmed.startsWith('data:')) {
+        if (trimmed.length > MAX_BG_DATA_URL_CHARS) return '';
+        return SAFE_DATA_IMAGE_PATTERN.test(trimmed) ? trimmed : '';
+    }
+
+    if (trimmed.startsWith('https://')) {
+        if (UNSAFE_BG_URL_CHARS.test(trimmed)) return '';
+        if (trimmed.length > MAX_BG_HTTPS_URL_CHARS) return '';
+        try {
+            const u = new URL(trimmed);
+            if (u.protocol !== 'https:' || u.username || u.password) return '';
+            return trimmed;
+        } catch {
+            return '';
+        }
+    }
+
+    return '';
+}
+
+function normalizeBackground(rawBg) {
+    if (!rawBg || typeof rawBg !== 'object' || Array.isArray(rawBg)) {
+        return { ...DEFAULT_BACKGROUND };
+    }
+    const image = sanitizeBackgroundImage(rawBg.image || '');
+    const fit = ALLOWED_BG_FITS.has(rawBg.fit) ? rawBg.fit : 'cover';
+    const rawOverlay = Number(rawBg.overlay);
+    const overlay = Number.isFinite(rawOverlay) ? Math.round(Math.min(0.9, Math.max(0, rawOverlay)) * 100) / 100 : 0.55;
+    const rawBlur = Number(rawBg.blur);
+    const blur = Number.isFinite(rawBlur) ? Math.round(Math.min(20, Math.max(0, rawBlur)) * 10) / 10 : 0;
+    return { image, fit, overlay, blur };
+}
+
+function estimateDataUrlBytes(dataUrl) {
+    const idx = dataUrl.indexOf(',');
+    if (idx < 0) return 0;
+    const b64 = dataUrl.slice(idx + 1);
+    return Math.floor((b64.length * 3) / 4);
+}
+
+async function compressUploadedImageFile(file) {
+    if (!file) throw new Error('No file selected.');
+    const allowedMimes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+    if (!allowedMimes.has(file.type)) {
+        throw new Error('Unsupported format. Please upload a PNG, JPEG, WebP, or GIF image (SVG is not allowed).');
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    try {
+        const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = () => reject(new Error('Could not decode image file.'));
+            el.src = objectUrl;
+        });
+
+        const srcW = img.naturalWidth || img.width;
+        const srcH = img.naturalHeight || img.height;
+        if (!srcW || !srcH) throw new Error('Image has invalid dimensions.');
+
+        let maxEdge = 1280;
+        const qualities = [0.84, 0.72, 0.6, 0.48, 0.36];
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas compression is unavailable in this browser.');
+
+        for (let pass = 0; pass < 4; pass++) {
+            const scale = Math.min(1, maxEdge / Math.max(srcW, srcH));
+            const w = Math.max(1, Math.round(srcW * scale));
+            const h = Math.max(1, Math.round(srcH * scale));
+            canvas.width = w;
+            canvas.height = h;
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+
+            // Detect WebP encoding support cleanly
+            const probeWebp = canvas.toDataURL('image/webp', 0.8);
+            const mime = probeWebp.startsWith('data:image/webp;base64,') ? 'image/webp' : 'image/jpeg';
+            const formatLabel = mime === 'image/webp' ? 'WebP' : 'JPEG';
+
+            for (const q of qualities) {
+                const dataUrl = canvas.toDataURL(mime, q);
+                const rawBytes = estimateDataUrlBytes(dataUrl);
+                if (rawBytes <= MAX_BG_UPLOAD_RAW_BYTES && dataUrl.length <= MAX_BG_DATA_URL_CHARS && SAFE_DATA_IMAGE_PATTERN.test(dataUrl)) {
+                    return {
+                        dataUrl,
+                        width: w,
+                        height: h,
+                        bytes: rawBytes,
+                        format: formatLabel
+                    };
+                }
+            }
+            maxEdge = Math.round(maxEdge * 0.78);
+        }
+
+        throw new Error('Image could not be compressed under 180 KB. Please try a simpler or smaller image.');
+    } finally {
+        URL.revokeObjectURL(objectUrl);
+    }
+}
+
 // =============================================================================
 // Strict Sanitizer & Bidirectional Schema Converters
 // =============================================================================
@@ -332,7 +453,8 @@ export function normalizeStudioTheme(raw) {
             commandSectionsOrder,
             hiddenCommandSections: Array.from(hiddenSet),
             workspaceSwap: Boolean(layIn.workspaceSwap)
-        }
+        },
+        background: normalizeBackground(raw.background)
     };
 }
 
@@ -343,7 +465,7 @@ export function toBackendThemeJson(studioTheme) {
     const hFont = FONT_BY_NAME.get(t.fonts.headingFont)?.stack || FONT_WHITELIST[0].stack;
     const bFont = FONT_BY_NAME.get(t.fonts.bodyFont)?.stack || FONT_WHITELIST[1].stack;
 
-    return {
+    const payload = {
         version: 1,
         baseMode: t.baseMode,
         bgStyle: t.style.cardStyle === 'neon' ? 'stage-lights' : 'solid',
@@ -383,6 +505,17 @@ export function toBackendThemeJson(studioTheme) {
         },
         previewColors: [t.colors.bg, t.colors.surface, t.colors.accent, t.colors.gold, t.colors.text]
     };
+
+    if (t.background && t.background.image) {
+        payload.background = {
+            image: t.background.image,
+            fit: t.background.fit,
+            overlay: t.background.overlay,
+            blur: t.background.blur
+        };
+    }
+
+    return payload;
 }
 
 // =============================================================================
@@ -453,6 +586,72 @@ function applyCommandSectionOrderAndVisibility(layout) {
     });
 }
 
+function ensureCustomBgLayer() {
+    let layer = document.getElementById('tsCustomBgLayer');
+    if (layer) return layer;
+    layer = document.createElement('div');
+    layer.id = 'tsCustomBgLayer';
+    layer.className = 'ts-custom-bg-layer';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.display = 'none';
+
+    const imgDiv = document.createElement('div');
+    imgDiv.className = 'ts-custom-bg-image';
+    const overlayDiv = document.createElement('div');
+    overlayDiv.className = 'ts-custom-bg-overlay';
+
+    layer.append(imgDiv, overlayDiv);
+    document.body.insertBefore(layer, document.body.firstChild);
+    return layer;
+}
+
+function applyCustomBackgroundLayer(background) {
+    const bg = normalizeBackground(background);
+    const layer = document.getElementById('tsCustomBgLayer');
+    if (!bg.image) {
+        delete document.body.dataset.hasCustomBg;
+        if (layer) {
+            layer.style.display = 'none';
+            const imgDiv = layer.querySelector('.ts-custom-bg-image');
+            const ovDiv = layer.querySelector('.ts-custom-bg-overlay');
+            if (imgDiv) {
+                imgDiv.style.backgroundImage = '';
+                imgDiv.style.backgroundSize = '';
+                imgDiv.style.backgroundRepeat = '';
+                imgDiv.style.filter = '';
+            }
+            if (ovDiv) {
+                ovDiv.style.opacity = '';
+            }
+        }
+        return;
+    }
+
+    const activeLayer = ensureCustomBgLayer();
+    const imgDiv = activeLayer.querySelector('.ts-custom-bg-image');
+    const ovDiv = activeLayer.querySelector('.ts-custom-bg-overlay');
+    if (imgDiv) {
+        // bg.image is strictly validated (https:// or base64 jpeg/png/webp, no quotes/parens/newlines)
+        imgDiv.style.backgroundImage = `url("${bg.image}")`;
+        if (bg.fit === 'contain') {
+            imgDiv.style.backgroundSize = 'contain';
+            imgDiv.style.backgroundRepeat = 'no-repeat';
+        } else if (bg.fit === 'repeat') {
+            imgDiv.style.backgroundSize = 'auto';
+            imgDiv.style.backgroundRepeat = 'repeat';
+        } else {
+            imgDiv.style.backgroundSize = 'cover';
+            imgDiv.style.backgroundRepeat = 'no-repeat';
+        }
+        imgDiv.style.filter = bg.blur > 0 ? `blur(${bg.blur}px)` : 'none';
+    }
+    if (ovDiv) {
+        ovDiv.style.opacity = String(bg.overlay);
+    }
+    activeLayer.style.display = 'block';
+    document.body.dataset.hasCustomBg = '1';
+}
+
 export function resetThemeToDefault({ persist = true } = {}) {
     activeTheme = null;
     previewBackup = null;
@@ -468,6 +667,7 @@ export function resetThemeToDefault({ persist = true } = {}) {
     delete document.body.dataset.tableDensity;
     delete document.body.dataset.cmdPos;
     delete document.body.dataset.workspaceSwap;
+    applyCustomBackgroundLayer(null);
 
     applyCommandSectionOrderAndVisibility(null);
 
@@ -488,6 +688,8 @@ export function resetThemeToDefault({ persist = true } = {}) {
     }
 
     draftTheme = cloneTheme(THEME_PRESETS[0].theme);
+    const errEl = document.getElementById('tsBgErrorText');
+    if (errEl) errEl.style.display = 'none';
     syncDrawerInputs();
 }
 
@@ -546,6 +748,7 @@ export function applyStudioTheme(rawTheme, { persist = true, isPreview = false }
     document.body.dataset.cmdPos = t.layout.commandBarPosition;
     document.body.dataset.workspaceSwap = t.layout.workspaceSwap ? 'true' : 'false';
 
+    applyCustomBackgroundLayer(t.background);
     applyCommandSectionOrderAndVisibility(t.layout);
     syncDarkModeToggleLabel();
 
@@ -743,6 +946,60 @@ function injectThemeStudioDrawer() {
                 </div>
             </section>
 
+            <!-- Custom Background -->
+            <section class="ts-section">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="ts-section-title m-0">Custom Background</div>
+                    <button type="button" id="tsBgRemoveBtn" class="btn btn-link btn-sm text-danger p-0" style="display: none; text-decoration: none;">
+                        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Remove
+                    </button>
+                </div>
+
+                <div class="input-group input-group-sm mb-2">
+                    <input type="url" id="tsBgUrlInput" class="form-control" maxlength="2048" placeholder="https://… image URL" aria-label="Background image URL">
+                    <button type="button" id="tsBgUrlApplyBtn" class="btn btn-outline-primary">Apply</button>
+                </div>
+
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <button type="button" id="tsBgUploadBtn" class="btn btn-outline-secondary btn-sm flex-grow-1">
+                        <i class="bi bi-upload me-1" aria-hidden="true"></i>Upload Image (auto-optimized)
+                    </button>
+                    <input type="file" id="tsBgFileInput" accept="image/png,image/jpeg,image/webp,image/gif" style="display: none;" aria-label="Upload custom background image">
+                </div>
+
+                <div id="tsBgErrorText" class="small text-danger mb-2" style="display: none;" role="alert"></div>
+
+                <div id="tsBgPreviewWrap" class="ts-bg-preview-box mb-2" style="display: none;">
+                    <img id="tsBgPreviewImg" class="ts-bg-preview-thumb" alt="Custom background preview">
+                    <div id="tsBgMetaText" class="small text-muted text-truncate"></div>
+                </div>
+
+                <div class="mb-2">
+                    <div class="small text-muted mb-1">Background Fit</div>
+                    <div class="ts-pill-row" role="group" aria-label="Background fit">
+                        <button type="button" class="ts-chip-btn" data-ts-bgfit="cover">Cover</button>
+                        <button type="button" class="ts-chip-btn" data-ts-bgfit="contain">Contain</button>
+                        <button type="button" class="ts-chip-btn" data-ts-bgfit="repeat">Tile (Repeat)</button>
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+                        <label for="tsBgOverlaySlider" class="m-0">Overlay Tint Opacity</label>
+                        <span id="tsBgOverlayVal" class="tabular-nums fw-semibold">55%</span>
+                    </div>
+                    <input type="range" id="tsBgOverlaySlider" class="form-range" min="0" max="90" step="1" value="55">
+                </div>
+
+                <div>
+                    <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+                        <label for="tsBgBlurSlider" class="m-0">Background Blur</label>
+                        <span id="tsBgBlurVal" class="tabular-nums fw-semibold">0px</span>
+                    </div>
+                    <input type="range" id="tsBgBlurSlider" class="form-range" min="0" max="20" step="1" value="0">
+                </div>
+            </section>
+
             <!-- Layout Controls -->
             <section class="ts-section" id="tsLayoutSection">
                 <div class="ts-section-title">Broadcast Layout</div>
@@ -918,6 +1175,52 @@ function syncDrawerInputs() {
 
     const swapEl = document.getElementById('tsWorkspaceSwap');
     if (swapEl) swapEl.checked = Boolean(draftTheme.layout.workspaceSwap);
+
+    // Custom Background inputs
+    const bg = normalizeBackground(draftTheme.background);
+    drawer.querySelectorAll('[data-ts-bgfit]').forEach(b => b.classList.toggle('is-active', b.dataset.tsBgfit === bg.fit));
+
+    const overlaySlider = document.getElementById('tsBgOverlaySlider');
+    const overlayVal = document.getElementById('tsBgOverlayVal');
+    const overlayPct = Math.round(bg.overlay * 100);
+    if (overlaySlider) overlaySlider.value = String(overlayPct);
+    if (overlayVal) overlayVal.textContent = `${overlayPct}%`;
+
+    const blurSlider = document.getElementById('tsBgBlurSlider');
+    const blurVal = document.getElementById('tsBgBlurVal');
+    if (blurSlider) blurSlider.value = String(Math.round(bg.blur));
+    if (blurVal) blurVal.textContent = `${Math.round(bg.blur)}px`;
+
+    const urlInput = document.getElementById('tsBgUrlInput');
+    if (urlInput) {
+        urlInput.value = bg.image.startsWith('https://') ? bg.image : '';
+    }
+
+    const previewWrap = document.getElementById('tsBgPreviewWrap');
+    const previewImg = document.getElementById('tsBgPreviewImg');
+    const metaText = document.getElementById('tsBgMetaText');
+    const removeBtn = document.getElementById('tsBgRemoveBtn');
+    if (bg.image) {
+        if (previewImg) previewImg.src = bg.image;
+        if (metaText && !metaText.dataset.customMeta) {
+            if (bg.image.startsWith('data:')) {
+                const kb = (estimateDataUrlBytes(bg.image) / 1024).toFixed(1);
+                metaText.textContent = `Uploaded image · ${kb} KB`;
+            } else {
+                metaText.textContent = bg.image.replace(/^https:\/\//, '').slice(0, 48);
+            }
+        }
+        if (previewWrap) previewWrap.style.display = 'flex';
+        if (removeBtn) removeBtn.style.display = '';
+    } else {
+        if (previewImg) previewImg.removeAttribute('src');
+        if (metaText) {
+            metaText.textContent = '';
+            delete metaText.dataset.customMeta;
+        }
+        if (previewWrap) previewWrap.style.display = 'none';
+        if (removeBtn) removeBtn.style.display = 'none';
+    }
 
     // Hide layout section on fan-contest.html where simulator command bar doesn't exist
     const layoutSec = document.getElementById('tsLayoutSection');
@@ -1170,6 +1473,101 @@ function bindDrawerEvents() {
 
     document.getElementById('tsWorkspaceSwap')?.addEventListener('change', (e) => {
         draftTheme.layout.workspaceSwap = Boolean(e.target.checked);
+        applyStudioTheme(draftTheme, { persist: true });
+    });
+
+    // Custom Background Controls
+    const setBgError = (msg) => {
+        const errEl = document.getElementById('tsBgErrorText');
+        if (!errEl) return;
+        if (msg) {
+            errEl.textContent = msg;
+            errEl.style.display = 'block';
+        } else {
+            errEl.textContent = '';
+            errEl.style.display = 'none';
+        }
+    };
+
+    const applyUrlInput = () => {
+        const raw = (document.getElementById('tsBgUrlInput')?.value || '').trim();
+        if (!raw) {
+            setBgError('');
+            draftTheme.background = { ...normalizeBackground(draftTheme.background), image: '' };
+            applyStudioTheme(draftTheme, { persist: true });
+            return;
+        }
+        const safe = sanitizeBackgroundImage(raw);
+        if (!safe || !safe.startsWith('https://')) {
+            setBgError('Please enter a valid https:// image URL (no spaces, quotes, or parentheses).');
+            return;
+        }
+        setBgError('');
+        const metaEl = document.getElementById('tsBgMetaText');
+        if (metaEl) delete metaEl.dataset.customMeta;
+        draftTheme.background = { ...normalizeBackground(draftTheme.background), image: safe };
+        applyStudioTheme(draftTheme, { persist: true });
+    };
+
+    document.getElementById('tsBgUrlApplyBtn')?.addEventListener('click', applyUrlInput);
+    document.getElementById('tsBgUrlInput')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            applyUrlInput();
+        }
+    });
+
+    document.getElementById('tsBgUploadBtn')?.addEventListener('click', () => {
+        document.getElementById('tsBgFileInput')?.click();
+    });
+
+    document.getElementById('tsBgFileInput')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        setBgError('');
+        const uploadBtn = document.getElementById('tsBgUploadBtn');
+        if (uploadBtn) uploadBtn.disabled = true;
+        try {
+            const compressed = await compressUploadedImageFile(file);
+            const metaEl = document.getElementById('tsBgMetaText');
+            if (metaEl) {
+                metaEl.textContent = `${compressed.width}×${compressed.height} · ${(compressed.bytes / 1024).toFixed(1)} KB ${compressed.format}`;
+                metaEl.dataset.customMeta = '1';
+            }
+            draftTheme.background = { ...normalizeBackground(draftTheme.background), image: compressed.dataUrl };
+            applyStudioTheme(draftTheme, { persist: true });
+        } catch (err) {
+            setBgError(err.message || 'Could not process image file.');
+        } finally {
+            if (uploadBtn) uploadBtn.disabled = false;
+        }
+    });
+
+    drawer.querySelectorAll('[data-ts-bgfit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            draftTheme.background = { ...normalizeBackground(draftTheme.background), fit: btn.dataset.tsBgfit };
+            applyStudioTheme(draftTheme, { persist: true });
+        });
+    });
+
+    document.getElementById('tsBgOverlaySlider')?.addEventListener('input', (e) => {
+        const pct = Math.min(90, Math.max(0, parseInt(e.target.value, 10) || 0));
+        draftTheme.background = { ...normalizeBackground(draftTheme.background), overlay: pct / 100 };
+        applyStudioTheme(draftTheme, { persist: true });
+    });
+
+    document.getElementById('tsBgBlurSlider')?.addEventListener('input', (e) => {
+        const px = Math.min(20, Math.max(0, parseInt(e.target.value, 10) || 0));
+        draftTheme.background = { ...normalizeBackground(draftTheme.background), blur: px };
+        applyStudioTheme(draftTheme, { persist: true });
+    });
+
+    document.getElementById('tsBgRemoveBtn')?.addEventListener('click', () => {
+        setBgError('');
+        const metaEl = document.getElementById('tsBgMetaText');
+        if (metaEl) delete metaEl.dataset.customMeta;
+        draftTheme.background = { ...normalizeBackground(draftTheme.background), image: '' };
         applyStudioTheme(draftTheme, { persist: true });
     });
 

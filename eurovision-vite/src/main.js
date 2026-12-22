@@ -15,7 +15,7 @@ import {
     registerThemePreviewer
 } from './community.js';
 import { initThemeStudio, applyStudioTheme, previewCommunityTheme } from './theme-studio.js';
-import { saveResult, computeExtendedStats, loadLeaderboard, initSecretStats } from './leaderboard.js';
+import { saveResult, computeExtendedStats, initSecretStats } from './leaderboard.js';
 import {
     initContestants,
     renderAllTables,
@@ -282,13 +282,7 @@ if (initialHash.startsWith('#contest=')) {
                 const sortedWinners = [...competing].sort((a, b) => tiebreaker(results[a], results[b]));
                 const winner = sortedWinners[0];
                 const extStats = computeExtendedStats(results, competing);
-                saveResult(winner, selectedCountries.length, state.selectedVotingSystem, extStats)
-                    .then((saved) => {
-                        const lbRow = document.getElementById('leaderboardRow');
-                        if (saved && lbRow && lbRow.style.display !== 'none') {
-                            loadLeaderboard(true);
-                        }
-                    });
+                saveResult(winner, selectedCountries.length, state.selectedVotingSystem, extStats);
             }
         });
     });
@@ -411,27 +405,6 @@ if (initialHash.startsWith('#contest=')) {
 
         window.scrollTo(0, 0);
         updateAQCheckboxStatus();
-    });
-
-    // Leaderboard controls
-    document.getElementById('refreshLeaderboardBtn')?.addEventListener('click', () => {
-        loadLeaderboard(true);
-    });
-
-    document.getElementById('toggleLeaderboardBtn')?.addEventListener('click', () => {
-        const row = document.getElementById('leaderboardRow');
-        if (!row) return;
-        if (isCommunityViewOpen()) {
-            closeCommunityView();
-            showLandingChooser(false);
-        }
-        if (row.style.display === 'none') {
-            row.style.display = '';
-            loadLeaderboard();
-            row.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else {
-            row.style.display = 'none';
-        }
     });
 
     function openDynamicModal(modalId) {
