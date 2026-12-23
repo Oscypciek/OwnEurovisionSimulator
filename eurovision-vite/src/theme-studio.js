@@ -1,6 +1,7 @@
 import { utils } from './state.js';
 import { apiFetch, isAuthenticated, authReady } from './auth.js';
 import { openAuthModal, showGlobalToast } from './account-ui.js';
+import { showConfirm, showPrompt } from './ui-dialogs.js';
 
 export const ACTIVE_THEME_STORAGE_KEY = 'esc_active_theme_v1';
 
@@ -1284,11 +1285,18 @@ async function loadMyThemesList() {
         delBtn.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
         delBtn.addEventListener('click', async () => {
             if (delBtn.disabled) return;
-            if (!confirm(`Delete theme "${item.name}"?`)) return;
+            const ok = await showConfirm({
+                title: 'Delete Theme',
+                message: `Permanently delete custom theme "${item.name}"?`,
+                confirmText: 'Delete',
+                danger: true
+            });
+            if (!ok) return;
             delBtn.disabled = true;
             try {
                 await apiFetch(`/api/themes/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
                 await loadMyThemesList();
+                showGlobalToast(`Deleted "${item.name}".`, 'info');
             } catch (err) {
                 delBtn.disabled = false;
                 showGlobalToast(err.message || 'Could not delete theme.', 'danger');
@@ -1583,7 +1591,14 @@ function bindDrawerEvents() {
             await navigator.clipboard.writeText(text);
             showGlobalToast('Theme JSON copied to clipboard!', 'success');
         } catch {
-            prompt('Copy Theme JSON:', text);
+            await showPrompt({
+                title: 'Copy Theme JSON',
+                message: 'Copy your Theme Studio JSON configuration below.',
+                defaultValue: text,
+                multiline: true,
+                readOnly: true,
+                confirmText: 'Done'
+            });
         }
     });
 

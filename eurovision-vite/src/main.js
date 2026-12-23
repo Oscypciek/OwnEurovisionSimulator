@@ -1,4 +1,5 @@
 import { state, initState, loadData } from './state.js';
+import { showToast, showConfirm } from './ui-dialogs.js';
 import { initFestive } from './festive.js';
 import { initAuth } from './auth.js';
 import {
@@ -205,13 +206,13 @@ if (initialHash.startsWith('#contest=')) {
             });
 
         if (selectedCountries.length < 11 || selectedCountries.length > 50) {
-            alert('Please select between 11 and 50 countries.');
+            showToast('Please select between 11 and 50 countries.', 'warning');
             return;
         }
 
         const autoQualifiers = selectedCountries.filter(country => country.isAQ);
         if (autoQualifiers.length > 10) {
-            alert('You can select a maximum of 10 auto-qualifiers.');
+            showToast('You can select a maximum of 10 auto-qualifiers.', 'warning');
             return;
         }
 
@@ -289,7 +290,7 @@ if (initialHash.startsWith('#contest=')) {
 
     semiFinal1Button?.addEventListener('click', () => {
         if (!state.semiFinal1Results) {
-            alert('Please generate a 27+ country contest first.');
+            showToast('Please generate a 27+ country contest first.', 'warning');
             return;
         }
         clearBroadcastHub();
@@ -298,7 +299,7 @@ if (initialHash.startsWith('#contest=')) {
 
     semiFinal2Button?.addEventListener('click', () => {
         if (!state.semiFinal2Results) {
-            alert('Please generate a 27+ country contest first.');
+            showToast('Please generate a 27+ country contest first.', 'warning');
             return;
         }
         clearBroadcastHub();
@@ -307,13 +308,25 @@ if (initialHash.startsWith('#contest=')) {
 
     finaleButton?.addEventListener('click', () => {
         if (!state.finalResults || !state.finalResults.results) {
-            alert('Please generate the contest results first.');
+            showToast('Please generate the contest results first.', 'warning');
             return;
         }
         displayFinalResults(state.finalResults);
     });
 
-    resetButton?.addEventListener('click', () => {
+    resetButton?.addEventListener('click', async () => {
+        const hasSelected = document.querySelectorAll('.selection-table .country-checkbox:checked').length > 0;
+        const hasResults = Boolean(state.finalResults || state.semiFinal1Results || state.semiFinal2Results);
+        if (hasSelected || hasResults) {
+            const ok = await showConfirm({
+                title: 'Reset Contest Setup?',
+                message: 'This will clear all selected countries, custom odds, song entries, and generated results.',
+                confirmText: 'Reset All',
+                danger: true
+            });
+            if (!ok) return;
+        }
+
         cancelActiveAnimations();
 
         document.querySelectorAll('.country-checkbox, .aq-checkbox').forEach(cb => {
@@ -372,6 +385,7 @@ if (initialHash.startsWith('#contest=')) {
             container.style.display = 'none';
         });
         document.querySelectorAll('#simulationArea').forEach(area => area.remove());
+        showToast('Contest setup reset.', 'info');
         document.querySelector('.draw-simulation')?.remove();
 
         state.semiFinal1Results = null;

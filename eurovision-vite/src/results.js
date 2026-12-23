@@ -1,4 +1,5 @@
 import { state, utils } from './state.js';
+import { showToast } from './ui-dialogs.js';
 import { tiebreaker } from './voting.js';
 import { createSaveHistoryButton } from './account-ui.js';
 
@@ -181,7 +182,7 @@ function createSummaryTable(sortedCountries, results) {
 
 async function exportElementAsPng(targetEl, filenamePrefix) {
     if (typeof window.html2canvas !== 'function') {
-        alert('html2canvas failed to load (offline?). Cannot export to PNG.');
+        showToast('html2canvas failed to load (offline?). Cannot export to PNG.', 'error');
         return;
     }
     const isDark = document.body.classList.contains('dark-mode');
@@ -192,7 +193,7 @@ async function exportElementAsPng(targetEl, filenamePrefix) {
         });
         canvas.toBlob(blob => {
             if (!blob) {
-                alert('Could not create PNG.');
+                showToast('Could not create PNG.', 'error');
                 return;
             }
             const url = URL.createObjectURL(blob);
@@ -206,7 +207,7 @@ async function exportElementAsPng(targetEl, filenamePrefix) {
         }, 'image/png');
     } catch (err) {
         console.error('PNG export error:', err);
-        alert('PNG export failed: ' + err.message);
+        showToast('PNG export failed: ' + err.message, 'error');
     }
 }
 
@@ -626,7 +627,7 @@ export function initResults() {
     document.getElementById('exportCsvButton')?.addEventListener('click', () => {
         const csv = buildResultsCsv();
         if (!csv) {
-            alert('Generate the contest first — there are no results to export yet.');
+            showToast('Generate the contest first — there are no results to export yet.', 'warning');
             return;
         }
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -649,7 +650,7 @@ export function initResults() {
         ];
         const target = candidates.find(el => el && el.children.length > 0 && el.offsetWidth > 0);
         if (!target) {
-            alert('Nothing visible to export yet. Generate or open a results view first.');
+            showToast('Nothing visible to export yet. Generate or open a results view first.', 'warning');
             return;
         }
         await exportElementAsPng(target, 'eurovision_results');

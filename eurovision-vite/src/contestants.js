@@ -1,4 +1,5 @@
 import { state, utils } from './state.js';
+import { showToast, showPrompt } from './ui-dialogs.js';
 
 let autosaveCallback = null;
 let customSyncCallback = null;
@@ -57,7 +58,7 @@ function validateOddsDifference(event) {
     const juryOdds = parseInt(juryInput.value, 10);
     const teleOdds = parseInt(teleInput.value, 10);
     if (!Number.isNaN(juryOdds) && !Number.isNaN(teleOdds) && Math.abs(juryOdds - teleOdds) > maxDifference) {
-        alert(`The difference between Jury and Televoting odds cannot exceed ${maxDifference}.`);
+        showToast(`The difference between Jury and Televoting odds cannot exceed ${maxDifference}.`, 'warning');
         event.target.value = event.target === juryInput ? teleOdds : juryOdds;
     }
 }
@@ -465,7 +466,7 @@ async function loadParticipants() {
     const yearRaw = document.getElementById('participantsYear')?.value || '';
     const year = parseInt(yearRaw, 10);
     if (Number.isNaN(year) || year < 1956 || year > 2100) {
-        alert('Please enter a valid Eurovision year (1956–2100).');
+        showToast('Please enter a valid Eurovision year (1956–2100).', 'warning');
         return;
     }
     if (BUILTIN_YEAR_ROSTERS[year]) {
@@ -512,7 +513,7 @@ async function loadParticipants() {
             return;
         }
         console.error('Error loading participants:', error);
-        alert(`Could not load participants for ${year}: ${error.message}`);
+        showToast(`Could not load participants for ${year}: ${error.message}`, 'error');
     }
 }
 
@@ -722,7 +723,7 @@ export function initContestants() {
         const conName = rawName || (String(Date.now()) + Math.floor(Math.random() * 10000));
 
         if (state.customContestants.includes(conName)) {
-            alert(`"${conName}" already exists in Custom Contestants.`);
+            showToast(`"${conName}" already exists in Custom Contestants.`, 'warning');
             return;
         }
 
@@ -732,7 +733,7 @@ export function initContestants() {
         const safeFlag = utils.sanitizeImageUrl(rawFlag);
 
         if (rawFlag && !safeFlag) {
-            alert('Flag URL must start with https://, http://, or data:image/ and contain no quotes or parentheses.');
+            showToast('Flag URL must start with https://, http://, or data:image/ and contain no quotes or parentheses.', 'error');
             return;
         }
 
@@ -768,27 +769,40 @@ export function initContestants() {
         const payload = JSON.stringify([state.customContestants, state.customcountryCodeMap, flagsByIndex]);
         try {
             await navigator.clipboard.writeText(payload);
-            alert("Exported and copied to your clipboard. Save this data somewhere so you don't lose it.");
+            showToast("Custom contestants exported and copied to your clipboard.", 'success');
         } catch {
-            prompt('Copy your custom contestants export:', payload);
+            await showPrompt({
+                title: 'Export Custom Contestants',
+                message: 'Copy this JSON backup so you can restore your custom contestants later.',
+                defaultValue: payload,
+                multiline: true,
+                readOnly: true,
+                confirmText: 'Done'
+            });
         }
     });
 
-    document.getElementById('import_custom')?.addEventListener('click', () => {
-        const str = prompt('Enter your export: (The export will not overwrite contestants you have already entered.)');
+    document.getElementById('import_custom')?.addEventListener('click', async () => {
+        const str = await showPrompt({
+            title: 'Import Custom Contestants',
+            message: 'Paste your exported custom contestants JSON below. Existing entries with the same name will not be overwritten.',
+            placeholder: '[["My Country"], {"My Country": "mc"}, [""]]',
+            multiline: true,
+            confirmText: 'Import'
+        });
         if (str === null || str.trim() === '') return;
 
         let saveList;
         try {
             saveList = JSON.parse(str);
         } catch (err) {
-            alert(`Could not import: invalid JSON (${err.message}).`);
+            showToast(`Could not import: invalid JSON (${err.message}).`, 'error');
             return;
         }
 
         if (!Array.isArray(saveList) || saveList.length < 3 ||
             !Array.isArray(saveList[0]) || typeof saveList[1] !== 'object' || saveList[1] === null || !Array.isArray(saveList[2])) {
-            alert('Could not import: unexpected data shape. Expected [names[], codeMap{}, flagUrls[]].');
+            showToast('Could not import: unexpected data shape. Expected [names[], codeMap{}, flagUrls[]].', 'error');
             return;
         }
 
@@ -809,7 +823,7 @@ export function initContestants() {
         rebuildCustomTable();
         notifyCustomSync();
         notifyAutosave();
-        alert('Imported!');
+        showToast('Custom contestants imported!', 'success');
     });
 
     window.ESC = Object.assign(window.ESC || {}, {

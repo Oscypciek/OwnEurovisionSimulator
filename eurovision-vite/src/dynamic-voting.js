@@ -1,5 +1,6 @@
 import { state, utils } from './state.js';
 import { getQualifiers, tiebreaker } from './voting.js';
+import { showToast } from './ui-dialogs.js';
 
 let activeRevealToken = 0;
 let activeAutoPlayTimer = null;
@@ -552,7 +553,7 @@ function populateSemiFinalTable(results) {
 async function runSemiFinalReveal() {
     const semiObj = state.currentSemiFinal === 1 ? state.semiFinal1Results : state.semiFinal2Results;
     if (!semiObj || !semiObj.results) {
-        alert('Please generate the contest results first.');
+        showToast('Please generate the contest results first.', 'warning');
         return;
     }
 
@@ -647,7 +648,7 @@ function clearBroadcastHub() {
 
 export function simulateSemiFinalesDrawn() {
     if (!state.semiFinal1Results || !state.semiFinal2Results) {
-        alert('Please generate contest results first.');
+        showToast('Please generate contest results first.', 'warning');
         return;
     }
 
@@ -763,7 +764,7 @@ export function simulateSemiFinalesDrawn() {
 
 export function simulateDynamicESCVoting(finalResults) {
     if (!finalResults || !finalResults.results) {
-        alert('Please generate the contest results first.');
+        showToast('Please generate the contest results first.', 'warning');
         return;
     }
 
@@ -1310,7 +1311,7 @@ export function simulateDynamicESCVoting(finalResults) {
 
 export function startClassicDynamicVoting() {
     if (!state.finalResults || !state.finalResults.results) {
-        alert('Please generate the contest results first.');
+        showToast('Please generate the contest results first.', 'warning');
         return;
     }
 
@@ -1781,7 +1782,7 @@ export function initDynamicVoting() {
         if (state.finalResults) {
             simulateDynamicESCVoting(state.finalResults);
         } else {
-            alert('Please generate the contest results first.');
+            showToast('Please generate the contest results first.', 'warning');
         }
     });
 

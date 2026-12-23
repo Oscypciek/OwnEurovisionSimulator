@@ -243,7 +243,12 @@ export async function loadData(onDataPopulated) {
         const hint = location.protocol === 'file:'
             ? '\n\nNote: Opening index.html directly via file:// blocks fetch("./data.json"). Serve the folder over HTTP (e.g. "python -m http.server").'
             : '';
-        alert('Failed to load country data. Please refresh the page.' + hint);
+        const msg = 'Failed to load country data. Please refresh the page.' + hint;
+        if (window.ESC?.dialogs?.showToast) {
+            window.ESC.dialogs.showToast(msg, 'error');
+        } else {
+            import('./ui-dialogs.js').then(({ showToast }) => showToast(msg, 'error')).catch(() => {});
+        }
         resolveReady(false);
         return false;
     }

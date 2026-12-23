@@ -1,4 +1,5 @@
 import { state, utils, ready } from './state.js';
+import { showToast, showConfirm, showPrompt } from './ui-dialogs.js';
 import {
     authReady,
     getCurrentUser,
@@ -145,7 +146,7 @@ function renderFlagPickerGrid(container, searchQuery, selectedCode, onSelect) {
 function formatDateShort(ts) {
     if (!ts) return '';
     try {
-        return new Date(Number(ts)).toLocaleDateString(undefined, {
+        return new Date(Number(ts)).toLocaleDateString('en-US', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'
@@ -369,7 +370,7 @@ export async function saveCurrentFinalToHistory(finalResults, { title = '', sile
             return res?.entry || null;
         } catch (err) {
             if (!silent) {
-                alert(`Could not save simulation to history: ${err.message}`);
+                showToast(`Could not save simulation to history: ${err.message}`, 'error');
             }
             return null;
         } finally {
@@ -407,10 +408,19 @@ export function createSaveHistoryButton(finalResults, extraClass = 'btn btn-outl
         }
         if (state.currentSimSavedHistoryId || saveHistoryPromise) return;
         const defaultTitle = buildHistoryPayload(finalResults)?.title || 'Grand Final';
-        const chosen = prompt('Name this simulation for your History:', defaultTitle);
+        const chosen = await showPrompt({
+            title: 'Save Simulation to History',
+            message: 'Give this Grand Final simulation a memorable name for your History.',
+            placeholder: 'e.g. Eurovision 2026 Grand Final',
+            defaultValue: defaultTitle,
+            confirmText: 'Save to History'
+        });
         if (chosen === null) return;
         if (state.currentSimSavedHistoryId || saveHistoryPromise) return;
-        await saveCurrentFinalToHistory(finalResults, { title: chosen.trim() || defaultTitle, silent: false });
+        const saved = await saveCurrentFinalToHistory(finalResults, { title: chosen.trim() || defaultTitle, silent: false });
+        if (saved) {
+            showToast(`Saved "${chosen.trim() || defaultTitle}" to your History!`, 'success');
+        }
     });
     return btn;
 }
@@ -429,9 +439,6 @@ function injectAccountModals() {
     if (document.getElementById('authModal')) return;
 
     const html = `
-    <!-- Floating Auth / OAuth Toast -->
-    <div id="authGlobalToast" class="auth-global-toast" role="status" aria-live="polite" style="display: none;"></div>
-
     <!-- Auth Modal (OAuth First + Collapsible Password Fallback) -->
     <div class="modal fade" id="authModal" tabindex="-1" aria-labelledby="authModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -768,33 +775,9 @@ function updateHeaderButton() {
 }
 
 export function showGlobalToast(msg, variant = 'success') {
-    const el = document.getElementById('authGlobalToast');
-    if (!el || !msg) return;
-    el.className = `auth-global-toast auth-global-toast--${variant}`;
-    el.innerHTML = '';
-
-    const icon = document.createElement('i');
-    icon.className = variant === 'danger' ? 'bi bi-exclamation-circle-fill' : 'bi bi-check-circle-fill';
-    icon.setAttribute('aria-hidden', 'true');
-
-    const text = document.createElement('span');
-    text.textContent = msg;
-
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'auth-toast-close';
-    closeBtn.setAttribute('aria-label', 'Dismiss notification');
-    closeBtn.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
-    closeBtn.addEventListener('click', () => {
-        el.style.display = 'none';
-    });
-
-    el.append(icon, text, closeBtn);
-    el.style.display = 'flex';
-    clearTimeout(el._hideTimer);
-    el._hideTimer = setTimeout(() => {
-        el.style.display = 'none';
-    }, 5500);
+    if (!msg) return;
+    const mapped = variant === 'danger' ? 'error' : variant;
+    showToast(msg, mapped);
 }
 
 function showStatusToast(msg, variant = 'success') {
@@ -1053,7 +1036,7 @@ function renderCloudScenariosTab() {
                 if (idx >= 0 && res.scenario) cloudScenariosCache[idx] = res.scenario;
                 renderCloudScenariosTab();
             } catch (err) {
-                alert(`Could not update visibility: ${err.message}`);
+                showToast(`Could not update visibility: ${err.message}`, 'error');
                 visBtn.disabled = false;
             }
         });
@@ -1064,14 +1047,21 @@ function renderCloudScenariosTab() {
         delBtn.title = 'Delete cloud scenario';
         delBtn.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
         delBtn.addEventListener('click', async () => {
-            if (!confirm(`Delete cloud scenario "${item.title}"?`)) return;
+            const ok = await showConfirm({
+                title: 'Delete Cloud Scenario',
+                message: `Permanently delete cloud scenario "${item.title}"?`,
+                confirmText: 'Delete',
+                danger: true
+            });
+            if (!ok) return;
             delBtn.disabled = true;
             try {
                 await apiFetch(`/api/cloud/scenarios/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
                 cloudScenariosCache = cloudScenariosCache.filter(s => s.id !== item.id);
                 renderCloudScenariosTab();
+                showToast(`Deleted "${item.title}".`, 'info');
             } catch (err) {
-                alert(`Could not delete scenario: ${err.message}`);
+                showToast(`Could not delete scenario: ${err.message}`, 'error');
                 delBtn.disabled = false;
             }
         });
@@ -1296,7 +1286,7 @@ function renderHistoryTab() {
                 if (idx >= 0 && res.entry) historyCache[idx] = res.entry;
                 renderHistoryTab();
             } catch (err) {
-                alert(`Could not update history visibility: ${err.message}`);
+                showToast(`Could not update history visibility: ${err.message}`, 'error');
                 visBtn.disabled = false;
             }
         });
@@ -1307,13 +1297,20 @@ function renderHistoryTab() {
         delBtn.title = 'Delete simulation';
         delBtn.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
         delBtn.addEventListener('click', async () => {
-            if (!confirm(`Delete "${entry.title}" from your history?`)) return;
+            const ok = await showConfirm({
+                title: 'Delete Simulation History',
+                message: `Delete "${entry.title}" from your simulation history?`,
+                confirmText: 'Delete',
+                danger: true
+            });
+            if (!ok) return;
             delBtn.disabled = true;
             try {
                 await apiFetch(`/api/history/${encodeURIComponent(entry.id)}`, { method: 'DELETE' });
                 await loadAccountData(true);
+                showToast(`Deleted "${entry.title}" from history.`, 'info');
             } catch (err) {
-                alert(`Could not delete history entry: ${err.message}`);
+                showToast(`Could not delete history entry: ${err.message}`, 'error');
                 delBtn.disabled = false;
             }
         });
@@ -1411,7 +1408,13 @@ function renderFanContestsTab() {
                     copyBtn.innerHTML = '<i class="bi bi-clipboard" aria-hidden="true"></i>Copy Code';
                 }, 1500);
             } catch {
-                prompt('Contest Invite Code:', item.contest_code);
+                await showPrompt({
+                    title: 'Contest Invite Code',
+                    message: 'Share this invite code so friends can join the Fan Contest.',
+                    defaultValue: item.contest_code,
+                    readOnly: true,
+                    confirmText: 'Done'
+                });
             }
         });
 
@@ -1928,14 +1931,14 @@ function bindModalEvents() {
         if (typeof uiConfig.onCollectScenario !== 'function') return;
         const scenarioData = uiConfig.onCollectScenario();
         if (!scenarioData || (scenarioData.selectedCountriesData.length === 0 && scenarioData.customContestants.length === 0)) {
-            alert('Select at least one country before saving a cloud scenario.');
+            showToast('Select at least one country before saving a cloud scenario.', 'warning');
             return;
         }
         const title = document.getElementById('accScenarioTitle')?.value.trim() || '';
         const description = document.getElementById('accScenarioDesc')?.value.trim() || '';
         const isPublic = Boolean(document.getElementById('accScenarioPublic')?.checked);
         if (!title) {
-            alert('Please enter a scenario title.');
+            showToast('Please enter a scenario title.', 'warning');
             return;
         }
 
@@ -1964,7 +1967,7 @@ function bindModalEvents() {
             updateMigrationBanner();
             showStatusToast(`Saved "${title}" to your Cloud Scenarios.`);
         } catch (err) {
-            alert(`Could not save cloud scenario: ${err.message}`);
+            showToast(`Could not save cloud scenario: ${err.message}`, 'error');
         } finally {
             isSavingScenario = false;
             if (submitBtn) submitBtn.disabled = false;
@@ -2009,7 +2012,7 @@ function bindModalEvents() {
             await loadAccountData(true);
             showStatusToast('Local setup and custom contestants synced to Cloud!');
         } catch (err) {
-            alert(`Sync failed: ${err.message}`);
+            showToast(`Sync failed: ${err.message}`, 'error');
         } finally {
             isMigrating = false;
             if (btn) btn.disabled = false;
@@ -2095,7 +2098,15 @@ function bindModalEvents() {
 
     const handleLogout = async (allDevices) => {
         if (isLoggingOut) return;
-        if (allDevices && !confirm('Log out from all devices and browsers?')) return;
+        if (allDevices) {
+            const ok = await showConfirm({
+                title: 'Log Out All Devices',
+                message: 'Sign out from all active devices and browsers? You will need to sign in again everywhere.',
+                confirmText: 'Log Out All',
+                danger: true
+            });
+            if (!ok) return;
+        }
         const b1 = document.getElementById('accLogoutBtn');
         const b2 = document.getElementById('accLogoutAllBtn');
         isLoggingOut = true;

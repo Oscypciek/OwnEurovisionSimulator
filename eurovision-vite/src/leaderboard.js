@@ -1,4 +1,5 @@
 import { API_BASE_URL, state, utils } from './state.js';
+import { showToast } from './ui-dialogs.js';
 
 // Cloudflare Worker + D1 API endpoint for global leaderboard & stats
 const LEADERBOARD_API_URL = 'https://eurovision-leaderboard.tvgunwo69.workers.dev';
@@ -27,7 +28,7 @@ function canSubmit(quiet = false) {
     if (elapsed < SUBMIT_COOLDOWN_MS) {
         if (!quiet) {
             const remaining = Math.ceil((SUBMIT_COOLDOWN_MS - elapsed) / 1000);
-            alert(`Cooldown: wait ${remaining}s before submitting again.`);
+            showToast(`Cooldown: wait ${remaining}s before submitting again.`, 'warning');
         }
         return false;
     }

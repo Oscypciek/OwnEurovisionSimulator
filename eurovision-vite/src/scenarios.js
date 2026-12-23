@@ -1,4 +1,5 @@
 import { state, utils, ready } from './state.js';
+import { showToast, showPrompt, showCountryPicker } from './ui-dialogs.js';
 import {
     createCountryTable,
     updateGenreLikeabilityUI,
@@ -373,13 +374,19 @@ export function initScenarios() {
     setAutosaveScheduler(scheduleAutosave);
 
     // Save / Load scenario JSON files
-    document.getElementById('saveScenarioButton')?.addEventListener('click', () => {
+    document.getElementById('saveScenarioButton')?.addEventListener('click', async () => {
         const scenarioJSON = JSON.stringify(collectScenarioData(), null, 2);
         const today = new Date();
         const dateString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
         const defaultFileName = `eurovision_scenario_${dateString}`;
 
-        let userFileName = prompt('Enter a filename for your scenario (e.g., MyFavoriteESC)', defaultFileName);
+        let userFileName = await showPrompt({
+            title: 'Save Scenario',
+            message: 'Enter a filename for your scenario JSON export.',
+            placeholder: 'MyFavoriteESC',
+            defaultValue: defaultFileName,
+            confirmText: 'Save File'
+        });
         if (userFileName === null) return; // User clicked Cancel
         if (userFileName.trim() === '') userFileName = defaultFileName;
         if (!userFileName.toLowerCase().endsWith('.json')) userFileName += '.json';
@@ -394,7 +401,7 @@ export function initScenarios() {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
 
-        alert(`Scenario has been saved as ${userFileName}!`);
+        showToast(`Scenario saved as ${userFileName}!`, 'success');
     });
 
     document.getElementById('loadScenarioButton')?.addEventListener('click', () => {
@@ -410,18 +417,18 @@ export function initScenarios() {
             try {
                 const scenario = JSON.parse(e.target.result);
                 if (!scenario || typeof scenario.version === 'undefined' || !Array.isArray(scenario.selectedCountriesData)) {
-                    alert('This does not look like a valid scenario file.');
+                    showToast('This does not look like a valid scenario file.', 'error');
                     return;
                 }
                 applyScenarioData(scenario);
-                alert('Scenario has been loaded!');
+                showToast('Scenario loaded!', 'success');
             } catch (error) {
                 console.error('Error loading scenario file:', error);
-                alert(`Could not load scenario. Error: ${error.message}`);
+                showToast(`Could not load scenario: ${error.message}`, 'error');
             }
             event.target.value = null;
         };
-        reader.onerror = () => alert('Error reading the selected file.');
+        reader.onerror = () => showToast('Error reading the selected file.', 'error');
         reader.readAsText(file);
     });
 
@@ -429,27 +436,53 @@ export function initScenarios() {
     document.getElementById('shareLinkButton')?.addEventListener('click', async () => {
         const selectedCount = document.querySelectorAll('.selection-table .country-checkbox:checked').length;
         if (selectedCount === 0) {
-            alert('Select at least one country first.');
+            showToast('Select at least one country first.', 'warning');
             return;
         }
         const hashPayload = encodeScenarioToHash();
         if (!hashPayload) {
-            alert('Could not encode the current scenario.');
+            showToast('Could not encode the current scenario.', 'error');
             return;
         }
         const url = `${location.origin}${location.pathname}#s=${hashPayload}`;
         try {
             await navigator.clipboard.writeText(url);
-            alert(`Share link copied to clipboard! (${url.length} characters)\n\nAnyone who opens this URL will see the same simulation setup.`);
+            showToast(`Share link copied to clipboard! (${url.length} chars) Anyone who opens this URL will load the same setup.`, 'success');
         } catch {
-            prompt('Copy this share URL:', url);
+            await showPrompt({
+                title: 'Copy Share URL',
+                message: 'Anyone who opens this link will see the exact same simulation setup.',
+                defaultValue: url,
+                readOnly: true,
+                confirmText: 'Done'
+            });
         }
     });
 
+    const getAvailableCountries = () => Array.from(
+        new Set(
+            Array.from(document.querySelectorAll('.selection-table .country-checkbox'))
+                .map(cb => cb.value)
+                .filter(Boolean)
+        )
+    );
+
     // Quick tools: Big 5 + Host
     const BIG5 = ['France', 'Germany', 'Italy', 'Spain', 'United Kingdom'];
-    document.getElementById('big5HostButton')?.addEventListener('click', () => {
-        const host = prompt("Enter the host country name (last year's winner):", 'Switzerland');
+    document.getElementById('big5HostButton')?.addEventListener('click', async () => {
+        const availableCountries = getAvailableCountries();
+        if (availableCountries.length === 0) {
+            showToast('Country list is still loading. Try again in a moment.', 'warning');
+            return;
+        }
+
+        const host = await showCountryPicker({
+            title: 'Big 5 + Host — Pick Host Country',
+            message: "Select the host country (last year's winner). Big 5 and the host will be marked as Auto-Qualifiers.",
+            countries: availableCountries,
+            defaultCountry: 'Switzerland',
+            confirmText: 'Apply Big 5 + Host'
+        });
         if (host === null) return;
 
         const targetCountries = [...BIG5];
@@ -505,25 +538,34 @@ export function initScenarios() {
         syncAutoQualifiersState();
         scheduleAutosave();
 
-        let msg = '';
+        let msg = `Host: ${trimmedHost} · Auto-qualifiers set: ${newlyMarkedAQ} (total AQ: ${currentAQCount}/10) · ${totalSelected} countries selected.`;
         if (notFound.length) {
-            msg += `Could not find ${notFound.length} target(s): ${notFound.join(', ')}\n`;
-            msg += '(Make sure the host name matches an entry in one of the country lists exactly.)\n\n';
+            msg += `\nMissing targets: ${notFound.join(', ')}.`;
         }
-        msg += `Auto-qualifiers set: ${newlyMarkedAQ} (total AQ: ${currentAQCount}/10)\n`;
-        msg += `Total countries selected: ${totalSelected}`;
         if (aqLimitHit) {
-            msg += '\n\nNote: Maximum 10 auto-qualifiers reached — some targets were not marked AQ.';
+            msg += '\nNote: Maximum 10 auto-qualifiers reached.';
         }
         if (totalSelected < MIN_FOR_AQ) {
-            msg += `\n\nNot enough current contestants available to reach ${MIN_FOR_AQ}. Add more from other regions/custom tables to enable AQ.`;
+            msg += `\nAdd at least ${MIN_FOR_AQ} countries total to enable Auto-Qualifiers.`;
         }
-        alert(msg);
+        showToast(msg, notFound.length || aqLimitHit || totalSelected < MIN_FOR_AQ ? 'warning' : 'success');
     });
 
     // Quick tools: Classic 37 (Big 5 + Host AQ + 31 countries + randomized stats)
-    document.getElementById('classic37Button')?.addEventListener('click', () => {
-        const host = prompt("Enter the host country name (last year's winner):", 'Switzerland');
+    document.getElementById('classic37Button')?.addEventListener('click', async () => {
+        const availableCountries = getAvailableCountries();
+        if (availableCountries.length === 0) {
+            showToast('Country list is still loading. Try again in a moment.', 'warning');
+            return;
+        }
+
+        const host = await showCountryPicker({
+            title: 'Classic 37 — Pick Host Country',
+            message: "Choose the host country for this 37-country contest (Big 5 + Host auto-qualify).",
+            countries: availableCountries,
+            defaultCountry: 'Switzerland',
+            confirmText: 'Build Classic 37'
+        });
         if (host === null) return;
 
         document.querySelectorAll('.country-checkbox, .aq-checkbox').forEach(cb => { cb.checked = false; });
@@ -580,6 +622,7 @@ export function initScenarios() {
         });
         syncAutoQualifiersState();
         scheduleAutosave();
+        showToast(`Classic 37 ready with ${trimmedHost} as host (${total} countries).`, 'success');
     });
 
     // Quick tools: Random ESC
@@ -588,7 +631,7 @@ export function initScenarios() {
 
         const currentCheckboxes = Array.from(document.querySelectorAll('#currentContestants .country-checkbox'));
         if (currentCheckboxes.length === 0) {
-            alert('Country list is still loading. Try again in a moment.');
+            showToast('Country list is still loading. Try again in a moment.', 'warning');
             return;
         }
         const target = Math.min(26, currentCheckboxes.length);

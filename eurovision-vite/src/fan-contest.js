@@ -11,6 +11,7 @@ import {
 } from './auth.js';
 import { initAccountUI } from './account-ui.js';
 import { initThemeStudio } from './theme-studio.js';
+import { showToast, showConfirm, showPrompt } from './ui-dialogs.js';
 import { computeManualContestResults } from './voting.js';
 import { initResults, displayFinalResults, refreshExportButtons } from './results.js';
 import { initDynamicVoting, cancelActiveAnimations } from './dynamic-voting.js';
@@ -487,7 +488,7 @@ function renderHostControls(data) {
                     }, data.code);
                     await openContest(data.code);
                 } catch (err) {
-                    alert(err.message);
+                    showToast(err.message || 'Could not approve submission.', 'error');
                 }
             });
 
@@ -496,15 +497,22 @@ function renderHostControls(data) {
             rejectBtn.className = 'btn btn-outline-danger btn-sm';
             rejectBtn.textContent = 'Reject';
             rejectBtn.addEventListener('click', async () => {
-                if (!confirm(`Reject and remove ${entry.country}'s submission?`)) return;
+                const ok = await showConfirm({
+                    title: 'Reject Submission',
+                    message: `Reject and remove ${entry.country}'s submission?`,
+                    confirmText: 'Reject',
+                    danger: true
+                });
+                if (!ok) return;
                 try {
                     await apiFetch(`/fan-contests/${data.code}/host`, {
                         method: 'POST',
                         body: JSON.stringify({ action: 'reject', entryId: entry.id })
                     }, data.code);
                     await openContest(data.code);
+                    showToast(`Removed ${entry.country}'s submission.`, 'info');
                 } catch (err) {
-                    alert(err.message);
+                    showToast(err.message || 'Could not reject submission.', 'error');
                 }
             });
 
@@ -599,15 +607,22 @@ function renderEntriesTable(data) {
             kickBtn.title = 'Remove entry';
             kickBtn.textContent = 'Remove';
             kickBtn.addEventListener('click', async () => {
-                if (!confirm(`Remove ${entry.country} from this contest?`)) return;
+                const ok = await showConfirm({
+                    title: 'Remove Entry',
+                    message: `Remove ${entry.country} from this contest?`,
+                    confirmText: 'Remove',
+                    danger: true
+                });
+                if (!ok) return;
                 try {
                     await apiFetch(`/fan-contests/${data.code}/host`, {
                         method: 'POST',
                         body: JSON.stringify({ action: 'reject', entryId: entry.id })
                     }, data.code);
                     await openContest(data.code);
+                    showToast(`Removed ${entry.country} from this contest.`, 'info');
                 } catch (err) {
-                    alert(err.message);
+                    showToast(err.message || 'Could not remove entry.', 'error');
                 }
             });
             tdStatus.appendChild(kickBtn);
@@ -757,9 +772,15 @@ function renderContest(data) {
                 copyBtn.addEventListener('click', async () => {
                     try {
                         await navigator.clipboard.writeText(vToken);
-                        alert('Voter code copied! Keep it safe if you want to vote from another device.');
+                        showToast('Voter code copied! Keep it safe if you want to vote from another device.', 'success');
                     } catch {
-                        prompt('Your Voter Code:', vToken);
+                        await showPrompt({
+                            title: 'Your Voter Code',
+                            message: 'Keep this code safe if you want to vote from another device.',
+                            defaultValue: vToken,
+                            readOnly: true,
+                            confirmText: 'Done'
+                        });
                     }
                 });
                 myStatus.appendChild(copyBtn);
@@ -949,7 +970,7 @@ export async function openContest(rawCode) {
         history.replaceState(null, '', `#contest=${data.code}`);
         renderContest(data);
     } catch (err) {
-        alert(`Could not open contest "${code}": ${err.message}`);
+        showToast(`Could not open contest "${code}": ${err.message}`, 'error');
     }
 }
 
@@ -1004,11 +1025,11 @@ function bindEvents() {
         const hostPasscode = document.getElementById('fcCustomHostCodeInput')?.value.trim() || '';
 
         if (title.length < 2) {
-            alert('Please enter a contest title (at least 2 characters).');
+            showToast('Please enter a contest title (at least 2 characters).', 'warning');
             return;
         }
         if (hostPasscode && hostPasscode.length < 6) {
-            alert('Custom Host Passcode must be at least 6 characters (or leave blank for a random code).');
+            showToast('Custom Host Passcode must be at least 6 characters (or leave blank for a random code).', 'warning');
             return;
         }
         createBtn.disabled = true;
@@ -1024,20 +1045,22 @@ function bindEvents() {
             await syncCloudMyContests();
             await openContest(created.code);
             if (isAuthenticated()) {
-                alert(
-                    `Contest "${title}" created & synced to your @${getCurrentUser()?.username} account!\n\n` +
-                    `Invite Code: ${created.code}\n` +
-                    `(Optional Co-Host Passcode is available inside Host Controls if you want someone else to help manage it.)`
+                showToast(
+                    `Contest "${title}" created & synced to @${getCurrentUser()?.username}! Invite Code: ${created.code}`,
+                    'success',
+                    { durationMs: 6000 }
                 );
             } else {
-                alert(
-                    `Contest "${title}" created! (Code: ${created.code})\n\n` +
-                    `SAVE YOUR HOST RECOVERY CODE (in case you clear your browser):\n` +
-                    `${created.hostToken}`
-                );
+                await showPrompt({
+                    title: `Contest "${title}" Created!`,
+                    message: `Invite Code: ${created.code}\nSave your private Host Recovery Code below in case you clear your browser storage:`,
+                    defaultValue: created.hostToken,
+                    readOnly: true,
+                    confirmText: 'I Saved It'
+                });
             }
         } catch (err) {
-            alert(`Failed to create contest: ${err.message}`);
+            showToast(`Failed to create contest: ${err.message}`, 'error');
         } finally {
             createBtn.disabled = false;
         }
@@ -1046,7 +1069,7 @@ function bindEvents() {
     document.getElementById('fcJoinBtn')?.addEventListener('click', () => {
         const code = document.getElementById('fcJoinCodeInput')?.value.trim().toUpperCase();
         if (!code) {
-            alert('Enter a contest code.');
+            showToast('Enter a contest code.', 'warning');
             return;
         }
         openContest(code);
@@ -1061,9 +1084,15 @@ function bindEvents() {
         const url = `${location.origin}${location.pathname}#contest=${activeContest.code}`;
         try {
             await navigator.clipboard.writeText(url);
-            alert(`Invite link copied!\n${url}`);
+            showToast(`Invite link copied! (${activeContest.code})`, 'success');
         } catch {
-            prompt('Copy this invite link:', url);
+            await showPrompt({
+                title: 'Copy Invite Link',
+                message: 'Share this URL so participants can join your Fan Contest.',
+                defaultValue: url,
+                readOnly: true,
+                confirmText: 'Done'
+            });
         }
     });
 
@@ -1078,16 +1107,23 @@ function bindEvents() {
 
     document.getElementById('fcDeleteContestBtn')?.addEventListener('click', async () => {
         if (!activeContest) return;
-        if (!confirm(`Permanently delete "${activeContest.title}" (${activeContest.code}) and all its entries?`)) return;
+        const ok = await showConfirm({
+            title: 'Delete Fan Contest',
+            message: `Permanently delete "${activeContest.title}" (${activeContest.code}) and all its entries? This cannot be undone.`,
+            confirmText: 'Delete Contest',
+            danger: true
+        });
+        if (!ok) return;
         try {
             await apiFetch(`/fan-contests/${activeContest.code}/host`, {
                 method: 'POST',
                 body: JSON.stringify({ action: 'delete_contest' })
             }, activeContest.code);
             localStorage.removeItem(`esc_fc_host_${activeContest.code}`);
+            showToast(`Deleted "${activeContest.title}".`, 'info');
             document.getElementById('fcBackToLobbyBtn')?.click();
         } catch (err) {
-            alert(`Could not delete contest: ${err.message}`);
+            showToast(`Could not delete contest: ${err.message}`, 'error');
         }
     });
 
@@ -1097,9 +1133,15 @@ function bindEvents() {
         if (!ht) return;
         try {
             await navigator.clipboard.writeText(ht);
-            alert('Host code copied! Keep it private — anyone with this code can manage the contest.');
+            showToast('Host code copied! Keep it private — anyone with this code can manage the contest.', 'success');
         } catch {
-            prompt('Copy your private Host Code:', ht);
+            await showPrompt({
+                title: 'Private Host Code',
+                message: 'Keep this code private — anyone with it can manage the contest.',
+                defaultValue: ht,
+                readOnly: true,
+                confirmText: 'Done'
+            });
         }
     });
 
@@ -1113,11 +1155,11 @@ function bindEvents() {
         const youtubeUrl = document.getElementById('fcYoutubeInput')?.value.trim() || '';
 
         if (!country || !submitter || !artist || !songTitle) {
-            alert('Please choose a country and fill in your nickname, artist, and song title.');
+            showToast('Please choose a country and fill in your nickname, artist, and song title.', 'warning');
             return;
         }
         if (!extractYoutubeId(youtubeUrl)) {
-            alert('Please paste a valid YouTube link (youtube.com/watch?v=... or youtu.be/...).');
+            showToast('Please paste a valid YouTube link (youtube.com/watch?v=... or youtu.be/...).', 'warning');
             return;
         }
 
@@ -1134,21 +1176,33 @@ function bindEvents() {
             document.getElementById('fcArtistInput').value = '';
             document.getElementById('fcSongInput').value = '';
             document.getElementById('fcYoutubeInput').value = '';
-            if (activeContest.isHost && res.voterToken && !res.linkedToAccount) {
-                alert(`${country} added!\n\nVoter Code for ${submitter} (${country}):\n${res.voterToken}\n\nShare this code with them if they will vote from their own device.`);
-            } else if (res.linkedToAccount) {
-                alert(res.approved
-                    ? `${country} submitted & linked to your account! You can vote from any device.`
-                    : `${country} submitted & linked to your account — waiting for host approval!`);
-            } else {
-                alert(res.approved
-                    ? `${country} submitted! Save your Voter Code shown below so you can vote later.`
-                    : `${country} submitted and waiting for host approval!`);
-            }
             await syncCloudMyContests();
             await openContest(activeContest.code);
+            if (activeContest.isHost && res.voterToken && !res.linkedToAccount) {
+                await showPrompt({
+                    title: `${country} Added — Share Voter Code`,
+                    message: `Voter Code for ${submitter} (${country}). Share this code with them so they can vote from their own device:`,
+                    defaultValue: res.voterToken,
+                    readOnly: true,
+                    confirmText: 'Done'
+                });
+            } else if (res.linkedToAccount) {
+                showToast(
+                    res.approved
+                        ? `${country} submitted & linked to your account! You can vote from any device.`
+                        : `${country} submitted & linked to your account — waiting for host approval!`,
+                    'success'
+                );
+            } else {
+                showToast(
+                    res.approved
+                        ? `${country} submitted! Save your Voter Code shown below so you can vote later.`
+                        : `${country} submitted and waiting for host approval!`,
+                    'success'
+                );
+            }
         } catch (err) {
-            alert(`Submission failed: ${err.message}`);
+            showToast(`Submission failed: ${err.message}`, 'error');
         }
     });
 
@@ -1174,13 +1228,14 @@ function bindEvents() {
                 recognized = true;
             }
             if (!recognized) {
-                alert('That code does not match any host or entry in this contest.');
+                showToast('That code does not match any host or entry in this contest.', 'warning');
                 return;
             }
             document.getElementById('fcRestoreTokenInput').value = '';
             await openContest(activeContest.code);
+            showToast('Code restored successfully!', 'success');
         } catch (err) {
-            alert(err.message);
+            showToast(err.message || 'Could not restore code.', 'error');
         }
     });
 
@@ -1193,11 +1248,11 @@ function bindEvents() {
         const tele = draftBallot.tele.slice(0, maxSlots);
 
         if ((activeContest.votingMode === 'both' || activeContest.votingMode === 'jury') && jury.some(v => !v)) {
-            alert(`Please fill all ${maxSlots} Jury slots before submitting.`);
+            showToast(`Please fill all ${maxSlots} Jury slots before submitting.`, 'warning');
             return;
         }
         if ((activeContest.votingMode === 'both' || activeContest.votingMode === 'tele') && tele.some(v => !v)) {
-            alert(`Please fill all ${maxSlots} Televote slots before submitting.`);
+            showToast(`Please fill all ${maxSlots} Televote slots before submitting.`, 'warning');
             return;
         }
 
@@ -1207,10 +1262,10 @@ function bindEvents() {
                 body: JSON.stringify({ jury, tele })
             }, activeContest.code);
             linkFanContest(activeContest.code, activeContest.isHost ? 'host' : 'participant', activeContest.title);
-            alert('Official ballot saved!');
+            showToast('Official ballot saved!', 'success');
             await openContest(activeContest.code);
         } catch (err) {
-            alert(`Could not save ballot: ${err.message}`);
+            showToast(`Could not save ballot: ${err.message}`, 'error');
         }
     });
 
@@ -1223,7 +1278,7 @@ function bindEvents() {
             }, activeContest.code);
             await openContest(activeContest.code);
         } catch (err) {
-            alert(err.message);
+            showToast(err.message || 'Could not update contest visibility.', 'error');
         }
     });
 
@@ -1236,7 +1291,7 @@ function bindEvents() {
             }, activeContest.code);
             await openContest(activeContest.code);
         } catch (err) {
-            alert(err.message);
+            showToast(err.message || 'Could not update submission lock.', 'error');
         }
     });
 
@@ -1249,7 +1304,7 @@ function bindEvents() {
             }, activeContest.code);
             await openContest(activeContest.code);
         } catch (err) {
-            alert(err.message);
+            showToast(err.message || 'Could not open voting.', 'error');
         }
     });
 
@@ -1262,7 +1317,7 @@ function bindEvents() {
             }, activeContest.code);
             await openContest(activeContest.code);
         } catch (err) {
-            alert(err.message);
+            showToast(err.message || 'Could not reopen submissions.', 'error');
         }
     });
 
@@ -1272,14 +1327,17 @@ function bindEvents() {
             const payload = await apiFetch(`/fan-contests/${activeContest.code}/ballots`, {}, activeContest.code);
             const entries = payload.entries || [];
             if (entries.length < 3) {
-                alert('Need at least 3 approved entries to publish results.');
+                showToast('Need at least 3 approved entries to publish results.', 'warning');
                 return;
             }
             const missingVotes = entries.filter(e => !e.hasVoted).length;
             if (missingVotes > 0) {
-                const proceed = confirm(
-                    `${missingVotes} of ${entries.length} entries have not voted yet.\n\nFinish and publish results anyway? (Non-voters will award 0 points.)`
-                );
+                const proceed = await showConfirm({
+                    title: 'Publish Results Early?',
+                    message: `${missingVotes} of ${entries.length} entries have not voted yet.\n\nFinish and publish results anyway? Non-voters will award 0 points.`,
+                    confirmText: 'Publish Anyway',
+                    danger: true
+                });
                 if (!proceed) return;
             }
             const computed = computeManualContestResults(entries, payload.votingMode);
@@ -1288,9 +1346,9 @@ function bindEvents() {
                 body: JSON.stringify({ action: 'publish_results', results: computed })
             }, activeContest.code);
             await openContest(activeContest.code);
-            alert('Results published! Use the Results & Live Scoreboard Show bar above to watch ESC Voting or Final Voting.');
+            showToast('Results published! Use the Results & Live Scoreboard Show bar above to watch ESC Voting or Final Voting.', 'success', { durationMs: 6000 });
         } catch (err) {
-            alert(`Could not publish results: ${err.message}`);
+            showToast(`Could not publish results: ${err.message}`, 'error');
         }
     });
 }

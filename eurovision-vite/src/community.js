@@ -1,6 +1,7 @@
 import { state, utils, ready } from './state.js';
 import { apiFetch, isAuthenticated } from './auth.js';
 import { fetchAggregatedStats } from './leaderboard.js';
+import { showPrompt } from './ui-dialogs.js';
 import {
     openAuthModal,
     openAccountModal,
@@ -129,7 +130,7 @@ function formatRelativeTime(ts) {
     const diffDays = Math.floor(diffHr / 24);
     if (diffDays < 30) return `${diffDays}d ago`;
     try {
-        return new Date(Number(ts)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        return new Date(Number(ts)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     } catch {
         return '';
     }
@@ -138,7 +139,7 @@ function formatRelativeTime(ts) {
 function formatJoinDate(ts) {
     if (!ts) return '';
     try {
-        return new Date(Number(ts)).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+        return new Date(Number(ts)).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     } catch {
         return '';
     }
@@ -149,7 +150,13 @@ async function copyShareUrl(url, label) {
         await navigator.clipboard.writeText(url);
         showGlobalToast(`${label} copied to clipboard!`, 'success');
     } catch {
-        prompt(`Copy ${label}:`, url);
+        await showPrompt({
+            title: `Copy ${label}`,
+            message: 'Copy the shareable URL below.',
+            defaultValue: url,
+            readOnly: true,
+            confirmText: 'Done'
+        });
     }
 }
 
@@ -635,7 +642,14 @@ function buildThemeCard(item, { showCreator = true } = {}) {
             await navigator.clipboard.writeText(jsonText);
             showGlobalToast('Theme JSON copied to clipboard!', 'success');
         } catch {
-            prompt('Copy Theme JSON:', jsonText);
+            await showPrompt({
+                title: 'Copy Theme JSON',
+                message: 'Copy this theme JSON payload.',
+                defaultValue: jsonText,
+                multiline: true,
+                readOnly: true,
+                confirmText: 'Done'
+            });
         }
     });
     leftActions.appendChild(copyBtn);
@@ -968,8 +982,8 @@ function renderGlobalCountriesPanel(container, stats) {
     const simsBadge = document.createElement('span');
     simsBadge.className = 'badge bg-secondary tabular-nums';
     simsBadge.textContent = stats.source === 'local'
-        ? `${Number(stats.totalSims || 0).toLocaleString()} local sims`
-        : `${Number(stats.totalSims || 0).toLocaleString()} global simulations`;
+        ? `${Number(stats.totalSims || 0).toLocaleString('en-US')} local sims`
+        : `${Number(stats.totalSims || 0).toLocaleString('en-US')} global simulations`;
 
     header.append(titleWrap, simsBadge);
     card.appendChild(header);
