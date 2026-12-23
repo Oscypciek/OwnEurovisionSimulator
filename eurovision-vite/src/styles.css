@@ -9,7 +9,10 @@
 
     /* Typography */
     --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
-    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: var(--font-body);
+    --bs-font-sans-serif: var(--font-body);
+    --bs-body-font-family: var(--font-body);
 
     /* Surfaces */
     --bg-canvas: #F7F6F2;
@@ -174,7 +177,7 @@ body {
     min-height: 100vh;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: 14px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
@@ -183,6 +186,14 @@ body {
     overflow-x: hidden;
     caret-color: var(--accent);
     transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+
+button,
+input,
+optgroup,
+select,
+textarea {
+    font-family: inherit;
 }
 
 ::selection {
@@ -378,7 +389,7 @@ button, a, select, input[type="checkbox"], input[type="radio"] {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.25;
@@ -606,7 +617,7 @@ body:not(.dark-mode) .btn-pink {
 
 /* ---------- Badges ---------- */
 .badge {
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-weight: 600;
     font-size: 0.71875rem;
     letter-spacing: 0.02em;
@@ -672,7 +683,7 @@ body:not(.dark-mode) .badge.bg-primary {
     color: var(--text-primary);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: 0.84375rem;
     padding: 6px 10px;
     line-height: 1.4;
@@ -1067,7 +1078,7 @@ body:not(.dark-mode) .mode-option-icon--primary {
     margin: 0;
     padding: 6px 12px;
     border-radius: var(--radius-pill);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: 0.8125rem;
     font-weight: 600;
     border: 1px solid var(--border-subtle);
@@ -1748,7 +1759,7 @@ body:not(.dark-mode) .eurovision-table tbody tr:has(> .rank-col:first-child):fir
 .eurovision-table thead th {
     background-color: var(--bg-surface-sunken);
     color: var(--text-secondary);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -4540,8 +4551,10 @@ body[data-has-custom-bg="1"] {
 }
 
 .esc-dialog-input.is-readonly {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.84rem;
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    font-size: 0.86rem;
     background: var(--bg-surface-alt);
 }
 

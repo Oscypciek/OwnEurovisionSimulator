@@ -341,6 +341,7 @@ const ALLOWED_RADIUS_TOKENS = new Set([
 
 const ALLOWED_FONT_TOKENS = new Set([
     '--font-display',
+    '--font-body',
     '--font-sans'
 ]);
 
@@ -353,6 +354,7 @@ const SAFE_FONT_STACKS = new Set([
     "'Outfit', system-ui, -apple-system, sans-serif",
     "'Syne', system-ui, -apple-system, sans-serif",
     "'Playfair Display', Georgia, serif",
+    "'Lora', Georgia, serif",
     "'JetBrains Mono', ui-monospace, monospace",
     'system-ui, -apple-system, sans-serif',
     'Georgia, serif'

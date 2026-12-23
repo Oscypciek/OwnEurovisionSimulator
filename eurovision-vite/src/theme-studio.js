@@ -15,6 +15,7 @@ export const FONT_WHITELIST = [
     { name: 'Plus Jakarta Sans', stack: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif", gf: 'Plus+Jakarta+Sans:wght@400;500;600;700' },
     { name: 'Inter', stack: "'Inter', system-ui, -apple-system, sans-serif", gf: 'Inter:wght@400;500;600;700' },
     { name: 'Playfair Display', stack: "'Playfair Display', Georgia, serif", gf: 'Playfair+Display:wght@600;700;800' },
+    { name: 'Lora', stack: "'Lora', Georgia, serif", gf: 'Lora:wght@400;500;600;700' },
     { name: 'JetBrains Mono', stack: "'JetBrains Mono', ui-monospace, monospace", gf: 'JetBrains+Mono:wght@400;600;700' }
 ];
 
@@ -176,7 +177,7 @@ export const THEME_PRESETS = [
             },
             fonts: {
                 headingFont: 'Playfair Display',
-                bodyFont: 'Plus Jakarta Sans'
+                bodyFont: 'Lora'
             },
             style: {
                 radius: 'sharp',
@@ -216,7 +217,10 @@ const MANAGED_CSS_VARS = [
     '--radius-md',
     '--radius-lg',
     '--font-display',
-    '--font-sans'
+    '--font-body',
+    '--font-sans',
+    '--bs-font-sans-serif',
+    '--bs-body-font-family'
 ];
 
 let studioInitialized = false;
@@ -414,7 +418,7 @@ export function normalizeStudioTheme(raw) {
     };
 
     const rawHeading = raw.fonts?.headingFont || FONT_BY_STACK.get(tokens['--font-display'])?.name || def.fonts.headingFont;
-    const rawBody = raw.fonts?.bodyFont || FONT_BY_STACK.get(tokens['--font-sans'])?.name || def.fonts.bodyFont;
+    const rawBody = raw.fonts?.bodyFont || FONT_BY_STACK.get(tokens['--font-body'] || tokens['--font-sans'])?.name || def.fonts.bodyFont;
     const fonts = {
         headingFont: FONT_BY_NAME.has(rawHeading) ? rawHeading : def.fonts.headingFont,
         bodyFont: FONT_BY_NAME.has(rawBody) ? rawBody : def.fonts.bodyFont
@@ -492,6 +496,7 @@ export function toBackendThemeJson(studioTheme) {
             '--radius-md': rad.md,
             '--radius-lg': rad.lg,
             '--font-display': hFont,
+            '--font-body': bFont,
             '--font-sans': bFont
         },
         ui: {
@@ -523,25 +528,32 @@ export function toBackendThemeJson(studioTheme) {
 // Dynamic Google Fonts Loader (Whitelist Only)
 // =============================================================================
 
-function ensureFontsLoaded(headingFont, bodyFont) {
-    const needed = [headingFont, bodyFont].filter(name => FONT_BY_NAME.has(name) && !loadedGoogleFonts.has(name));
-    if (needed.length === 0) return;
+function ensureFontsLoaded(...fontNames) {
+    for (const name of fontNames) {
+        if (!name || !FONT_BY_NAME.has(name) || loadedGoogleFonts.has(name)) continue;
+        const entry = FONT_BY_NAME.get(name);
+        loadedGoogleFonts.add(name);
+        if (!entry || entry.builtin || !entry.gf) continue;
 
-    needed.forEach(n => loadedGoogleFonts.add(n));
-    const families = Array.from(loadedGoogleFonts)
-        .map(n => FONT_BY_NAME.get(n))
-        .filter(f => f && !f.builtin && f.gf)
-        .map(f => `family=${f.gf}`);
-    if (families.length === 0) return;
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const linkId = `esc-gfont-${slug}`;
+        if (document.getElementById(linkId)) continue;
 
-    let link = document.getElementById('esc-dynamic-google-fonts');
-    if (!link) {
-        link = document.createElement('link');
-        link.id = 'esc-dynamic-google-fonts';
+        const link = document.createElement('link');
+        link.id = linkId;
         link.rel = 'stylesheet';
+        link.href = `https://fonts.googleapis.com/css2?family=${entry.gf}&display=swap`;
         document.head.appendChild(link);
     }
-    link.href = `https://fonts.googleapis.com/css2?${families.join('&')}&display=swap`;
+}
+
+function preloadPresetFonts() {
+    const names = [];
+    for (const preset of THEME_PRESETS) {
+        if (preset.theme?.fonts?.headingFont) names.push(preset.theme.fonts.headingFont);
+        if (preset.theme?.fonts?.bodyFont) names.push(preset.theme.fonts.bodyFont);
+    }
+    ensureFontsLoaded(...names);
 }
 
 // =============================================================================
@@ -734,7 +746,10 @@ export function applyStudioTheme(rawTheme, { persist = true, isPreview = false }
         '--radius-md': rad.md,
         '--radius-lg': rad.lg,
         '--font-display': hStack,
-        '--font-sans': bStack
+        '--font-body': bStack,
+        '--font-sans': bStack,
+        '--bs-font-sans-serif': bStack,
+        '--bs-body-font-family': bStack
     };
 
     // Apply on both <html> and <body> so body.dark-mode tokens never shadow active custom themes
@@ -1361,6 +1376,7 @@ async function saveThemeToCloud(isPublic) {
 export function openThemeStudio() {
     const drawer = document.getElementById('themeStudioDrawer');
     if (!drawer) return;
+    preloadPresetFonts();
     drawer.classList.add('is-open');
     drawer.setAttribute('aria-hidden', 'false');
     syncDrawerInputs();
