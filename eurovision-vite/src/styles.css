@@ -2096,52 +2096,92 @@ body:not(.dark-mode) .eurovision-table tbody tr:has(> .rank-col:first-child):fir
     to { opacity: 1; }
 }
 
-.esc-split-board .moving-up::after,
-.esc-split-board .moving-down::after {
-    content: '';
-    position: absolute;
-    right: 6px;
-    top: 50%;
-    transform: translateY(-50%);
+/* Dedicated trend-arrow cell replaces tr::after so table-layout: fixed never spawns an extra column */
+.esc-split-board .trend-arrow {
+    display: inline-block;
     width: 0;
     height: 0;
+    vertical-align: middle;
     border-left: 4px solid transparent;
     border-right: 4px solid transparent;
+    border-top: 0 solid transparent;
+    border-bottom: 0 solid transparent;
+    opacity: 0;
+    transition: opacity 160ms var(--ease-out);
 }
 
-.esc-split-board .moving-up::after {
-    border-bottom: 5px solid var(--moving-up);
+.esc-split-board tr.moving-up .trend-arrow {
+    border-bottom: 6px solid var(--moving-up);
+    opacity: 1;
 }
 
-.esc-split-board .moving-down::after {
-    border-top: 5px solid var(--moving-down);
+.esc-split-board tr.moving-down .trend-arrow {
+    border-top: 6px solid var(--moving-down);
+    opacity: 1;
 }
 
-.esc-split-board .current-jury-header,
 .esc-split-board .eurovision-table td.current-jury {
-    width: 68px;
     text-align: center;
     font-weight: 700;
 }
 
-.esc-split-board .eurovision-table td.current-jury.jury-points-8 {
-    background-color: var(--pts-8-bg) !important;
-    color: var(--pts-8-text) !important;
+/* Fixed-size vote pill inside td.current-jury prevents row height & column width jitter */
+.esc-split-board .vote-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 22px;
+    padding: 0 5px;
+    border-radius: 5px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+    background-color: transparent;
+    color: var(--text-primary);
 }
 
-.esc-split-board .eurovision-table td.current-jury.jury-points-10 {
-    background-color: var(--pts-10-bg) !important;
-    color: var(--pts-10-text) !important;
+.esc-split-board .vote-pill.is-low {
+    background-color: var(--pts-low-bg);
+    color: var(--pts-low-text);
 }
 
-.esc-split-board .eurovision-table td.current-jury.jury-points-12 {
-    background-color: var(--pts-12-bg) !important;
-    color: var(--pts-12-text) !important;
+.esc-split-board .vote-pill.is-8 {
+    background-color: var(--pts-8-bg);
+    color: var(--pts-8-text);
 }
 
-.esc-split-board .eurovision-table td.current-jury.voting-country {
-    background-color: var(--accent) !important;
-    color: #FFFFFF !important;
+.esc-split-board .vote-pill.is-10 {
+    background-color: var(--pts-10-bg);
+    color: var(--pts-10-text);
+}
+
+.esc-split-board .vote-pill.is-12 {
+    background-color: var(--pts-12-bg);
+    color: var(--pts-12-text);
+}
+
+.esc-split-board .vote-pill.is-voter {
+    background-color: var(--accent);
+    color: var(--text-on-accent);
+    min-width: 28px;
+}
+
+.esc-split-board .vote-pill.is-tele {
+    min-width: 34px;
+    background-color: var(--tele-revealed-bg);
+    color: var(--gold);
+}
+
+body:not(.dark-mode) .esc-split-board .vote-pill.is-tele {
+    color: #8C5F00;
+}
+
+.esc-split-board .eurovision-table tr.is-twelve-recipient {
+    background-color: var(--gold-tint) !important;
+    box-shadow: inset 0 0 0 1px var(--gold-border);
 }
 
 .esc-split-board .eurovision-table tr.televoted {
@@ -2752,14 +2792,15 @@ body:not(.dark-mode) .esc-split-board .eurovision-table td.current-jury.tele-inc
     color: #8C5F00 !important;
 }
 
-/* ---------- Compact Split-Screen ESC Scoreboard Sizing ---------- */
+/* ---------- Compact Split-Screen ESC Scoreboard Sizing (Locked table-layout: fixed) ---------- */
 #tableContainer .eurovision-table {
     width: 100%;
     table-layout: fixed;
+    border-collapse: collapse;
 }
 
 #tableContainer .eurovision-table thead th {
-    padding: 0.5rem 0.35rem;
+    padding: 0.5rem 0.3rem;
     font-size: 0.6875rem;
     letter-spacing: 0.03em;
     overflow: hidden;
@@ -2767,88 +2808,138 @@ body:not(.dark-mode) .esc-split-board .eurovision-table td.current-jury.tele-inc
     white-space: nowrap;
 }
 
+#tableContainer .eurovision-table tbody tr {
+    height: 38px;
+    box-sizing: border-box;
+}
+
 #tableContainer .eurovision-table tbody td {
-    padding: 0.45rem 0.35rem;
+    height: 38px;
+    max-height: 38px;
+    padding: 0 0.3rem;
+    line-height: 1.2;
+    vertical-align: middle;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    box-sizing: border-box;
 }
 
+body[data-table-density="compact"] #tableContainer .eurovision-table tbody tr,
+body[data-table-density="compact"] #tableContainer .eurovision-table tbody td {
+    height: 34px;
+    max-height: 34px;
+}
+
+#tableContainer .eurovision-table col.col-rank,
 #tableContainer .eurovision-table th.col-rank,
 #tableContainer .eurovision-table td.rank {
-    width: 48px;
+    width: 38px;
     text-align: center;
+    font-variant-numeric: tabular-nums;
 }
 
+#tableContainer .eurovision-table col.col-country,
 #tableContainer .eurovision-table th.col-country,
 #tableContainer .eurovision-table td.receiving-country {
     width: auto;
 }
 
-#tableContainer .eurovision-table td.receiving-country {
-    padding-right: 0.35rem;
+#tableContainer .eurovision-table td.receiving-country .country-cell-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-width: 0;
+    vertical-align: middle;
 }
 
 #tableContainer .eurovision-table td.receiving-country .cname {
     display: inline-block;
-    max-width: calc(100% - 28px);
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
     vertical-align: middle;
 }
 
 #tableContainer .eurovision-table td.receiving-country .flag-icon {
-    margin-left: 6px;
+    flex-shrink: 0;
+    margin-left: 0;
 }
 
+#tableContainer .eurovision-table col.col-genre,
 #tableContainer .eurovision-table th.col-genre,
 #tableContainer .eurovision-table td.genre {
-    width: 96px;
+    width: 84px;
 }
 
+#tableContainer .eurovision-table col.col-song,
 #tableContainer .eurovision-table th.col-song,
 #tableContainer .eurovision-table td.song-col {
-    width: 17%;
+    width: 16%;
 }
 
+#tableContainer .eurovision-table col.col-artist,
 #tableContainer .eurovision-table th.col-artist,
 #tableContainer .eurovision-table td.artist-col {
-    width: 15%;
+    width: 14%;
 }
 
+#tableContainer .eurovision-table col.col-lang,
 #tableContainer .eurovision-table th.col-lang,
 #tableContainer .eurovision-table td.lang-col {
-    width: 10%;
+    width: 9%;
 }
 
+#tableContainer.has-extra-meta .eurovision-table col.col-genre,
 #tableContainer.has-extra-meta .eurovision-table th.col-genre,
 #tableContainer.has-extra-meta .eurovision-table td.genre {
-    width: 12%;
+    width: 11%;
 }
 
+#tableContainer .eurovision-table col.col-vote,
 #tableContainer .eurovision-table th.col-vote,
 #tableContainer .eurovision-table td.current-jury {
-    width: 50px;
+    width: 48px;
+    padding-left: 0.15rem;
+    padding-right: 0.15rem;
     text-align: center;
+    font-variant-numeric: tabular-nums;
 }
 
+#tableContainer .eurovision-table col.col-jury,
 #tableContainer .eurovision-table th.col-jury,
 #tableContainer .eurovision-table td.jury-points {
-    width: 48px;
+    width: 44px;
     text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
+#tableContainer .eurovision-table col.col-tele,
 #tableContainer .eurovision-table th.col-tele,
 #tableContainer .eurovision-table td.tele-points {
-    width: 48px;
+    width: 44px;
     text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
+#tableContainer .eurovision-table col.col-total,
 #tableContainer .eurovision-table th.col-total,
 #tableContainer .eurovision-table td.total-column {
-    width: 58px;
+    width: 48px;
     text-align: right;
-    padding-right: 0.85rem;
+    padding-right: 0.35rem;
+    font-variant-numeric: tabular-nums;
+}
+
+#tableContainer .eurovision-table col.col-trend,
+#tableContainer .eurovision-table th.col-trend,
+#tableContainer .eurovision-table td.trend-col {
+    width: 24px;
+    padding-left: 0;
+    padding-right: 0;
+    text-align: center;
 }
 
 @media (max-width: 900px) {
@@ -2858,47 +2949,62 @@ body:not(.dark-mode) .esc-split-board .eurovision-table td.current-jury.tele-inc
 
     #tableContainer.has-extra-meta .eurovision-table thead th,
     #tableContainer.has-extra-meta .eurovision-table tbody td {
-        padding: 0.4rem 0.25rem;
+        padding-left: 0.22rem;
+        padding-right: 0.22rem;
     }
 
+    #tableContainer.has-extra-meta .eurovision-table col.col-rank,
     #tableContainer.has-extra-meta .eurovision-table th.col-rank,
     #tableContainer.has-extra-meta .eurovision-table td.rank {
-        width: 42px;
+        width: 34px;
     }
 
+    #tableContainer.has-extra-meta .eurovision-table col.col-vote,
     #tableContainer.has-extra-meta .eurovision-table th.col-vote,
     #tableContainer.has-extra-meta .eurovision-table td.current-jury {
         width: 42px;
     }
 
+    #tableContainer.has-extra-meta .eurovision-table col.col-jury,
     #tableContainer.has-extra-meta .eurovision-table th.col-jury,
     #tableContainer.has-extra-meta .eurovision-table td.jury-points,
+    #tableContainer.has-extra-meta .eurovision-table col.col-tele,
     #tableContainer.has-extra-meta .eurovision-table th.col-tele,
     #tableContainer.has-extra-meta .eurovision-table td.tele-points {
-        width: 40px;
+        width: 38px;
     }
 
+    #tableContainer.has-extra-meta .eurovision-table col.col-total,
     #tableContainer.has-extra-meta .eurovision-table th.col-total,
     #tableContainer.has-extra-meta .eurovision-table td.total-column {
-        width: 48px;
-        padding-right: 0.65rem;
+        width: 44px;
     }
 
+    #tableContainer.has-extra-meta .eurovision-table col.col-trend,
+    #tableContainer.has-extra-meta .eurovision-table th.col-trend,
+    #tableContainer.has-extra-meta .eurovision-table td.trend-col {
+        width: 22px;
+    }
+
+    #tableContainer.has-extra-meta .eurovision-table col.col-song,
     #tableContainer.has-extra-meta .eurovision-table th.col-song,
     #tableContainer.has-extra-meta .eurovision-table td.song-col {
         width: 15%;
     }
 
+    #tableContainer.has-extra-meta .eurovision-table col.col-artist,
     #tableContainer.has-extra-meta .eurovision-table th.col-artist,
     #tableContainer.has-extra-meta .eurovision-table td.artist-col {
         width: 13%;
     }
 
+    #tableContainer.has-extra-meta .eurovision-table col.col-lang,
     #tableContainer.has-extra-meta .eurovision-table th.col-lang,
     #tableContainer.has-extra-meta .eurovision-table td.lang-col {
         width: 10%;
     }
 
+    #tableContainer.has-extra-meta .eurovision-table col.col-genre,
     #tableContainer.has-extra-meta .eurovision-table th.col-genre,
     #tableContainer.has-extra-meta .eurovision-table td.genre {
         width: 11%;
@@ -2910,46 +3016,79 @@ body:not(.dark-mode) .esc-split-board .eurovision-table td.current-jury.tele-inc
         font-size: 0.75rem;
     }
 
-    #tableContainer .eurovision-table thead th,
-    #tableContainer .eurovision-table tbody td {
-        padding: 0.35rem 0.2rem;
+    #tableContainer .eurovision-table thead th {
+        padding: 0.35rem 0.18rem;
     }
 
+    #tableContainer .eurovision-table tbody tr,
+    #tableContainer .eurovision-table tbody td {
+        height: 34px;
+        max-height: 34px;
+    }
+
+    #tableContainer .eurovision-table tbody td {
+        padding: 0 0.18rem;
+    }
+
+    #tableContainer .eurovision-table col.col-rank,
     #tableContainer .eurovision-table th.col-rank,
     #tableContainer .eurovision-table td.rank {
         width: 28px;
     }
 
+    #tableContainer .eurovision-table col.col-genre,
     #tableContainer .eurovision-table th.col-genre,
     #tableContainer .eurovision-table td.genre {
         display: none;
+        width: 0;
     }
 
+    #tableContainer .eurovision-table col.col-vote,
     #tableContainer .eurovision-table th.col-vote,
     #tableContainer .eurovision-table td.current-jury {
-        width: 36px;
+        width: 40px;
     }
 
+    .esc-split-board .vote-pill {
+        min-width: 24px;
+        height: 20px;
+        padding: 0 4px;
+        font-size: 0.7rem;
+    }
+
+    .esc-split-board .vote-pill.is-tele {
+        min-width: 30px;
+    }
+
+    #tableContainer .eurovision-table col.col-jury,
     #tableContainer .eurovision-table th.col-jury,
     #tableContainer .eurovision-table td.jury-points,
+    #tableContainer .eurovision-table col.col-tele,
     #tableContainer .eurovision-table th.col-tele,
     #tableContainer .eurovision-table td.tele-points {
-        width: 36px;
+        width: 34px;
     }
 
+    #tableContainer .eurovision-table col.col-total,
     #tableContainer .eurovision-table th.col-total,
     #tableContainer .eurovision-table td.total-column {
-        width: 44px;
-        padding-right: 0.45rem;
+        width: 40px;
+        padding-right: 0.2rem;
     }
 
-    #tableContainer .eurovision-table td.receiving-country .flag-icon {
-        margin-left: 4px;
+    #tableContainer .eurovision-table col.col-trend,
+    #tableContainer .eurovision-table th.col-trend,
+    #tableContainer .eurovision-table td.trend-col {
+        width: 20px;
+    }
+
+    #tableContainer .eurovision-table td.receiving-country .country-cell-wrap {
+        gap: 4px;
     }
 
     #tableContainer.has-extra-meta .eurovision-table,
     #tableContainer.has-single-meta .eurovision-table {
-        min-width: 460px;
+        min-width: 480px;
     }
 }
 
